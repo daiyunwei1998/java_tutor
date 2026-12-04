@@ -7,7 +7,7 @@ export const sprintInheritance: Sprint = {
   number: 2,
   topic: "Classes & Inheritance",
   unit: "Runestone CSJava Unit 10, with a review of class design (private, getters/setters, static, overloading)",
-  status: "current",
+  status: "done",
   project: {
     name: "Pixel Arena",
     company: "QuestForge Games",

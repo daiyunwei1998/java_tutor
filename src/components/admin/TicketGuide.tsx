@@ -40,7 +40,7 @@ export function TicketGuide() {
         Manage what students get: switch a ticket on to issue it, off to hide it from every student&apos;s board. Open a ticket to try it yourself in a sandbox (only you see it, and ↺ Start over restores the starter code).
       </p>
       {msg && <div className="callout info small" role="status">{msg}</div>}
-      {sprints.map((s) => (
+      {sprints.filter((s) => s.tickets.length).map((s) => (
         <section key={s.id} style={{ marginTop: 18 }}>
           <h2 style={{ marginBottom: 4 }}>Sprint {s.number}: {s.topic}</h2>
           <p className="small muted" style={{ marginTop: 0 }}>

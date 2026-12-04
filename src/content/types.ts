@@ -132,6 +132,8 @@ export type KnowledgeSection =
   | { type: "markdown"; md: string }
   | { type: "callout"; tone: "info" | "warn"; md: string }
   | { type: "trace"; trace: Trace; caption?: string }
+  /** A multiple-choice check on a piece of code; not graded or saved. */
+  | { type: "check"; question: string; code?: string; options: string[]; answer: number; explain: string }
   | { type: "traversal-lab"; modes: TraversalMode[]; rows: number; cols: number };
 
 /** Supplementary material that goes beyond the textbook; never required for tickets. */
@@ -169,4 +171,6 @@ export type Sprint = {
   /** Tickets planned for later, shown greyed out on the board. */
   /** Deeper, optional material for this sprint's topic (see KnowledgeTopic). */
   knowledge?: KnowledgeTopic[];
+  /** Wording for a review sprint (no tickets): shown above its lesson list. */
+  reviewIntro?: string;
 };

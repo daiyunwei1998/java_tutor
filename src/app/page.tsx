@@ -63,13 +63,17 @@ function SprintCard({ sprint, store, highlight }: { sprint: Sprint; store: Retur
       </div>
       <div className="stat" style={{ fontSize: 22 }}>{sprint.topic}</div>
       <div className="small muted" style={{ marginBottom: 10 }}>
-        Mini project: {sprint.project.name} @ {sprint.project.company} · {sprint.unit}
+        {sprint.tickets.length ? `Mini project: ${sprint.project.name} @ ${sprint.project.company} · ` : ""}{sprint.unit}
       </div>
-      {!upcoming && <SprintProgressBar {...prog} />}
+      {!upcoming && !!sprint.tickets.length && <SprintProgressBar {...prog} />}
       {!upcoming && (
         <div className="row" style={{ marginTop: 12 }}>
           {next && <Link className="btn primary" href={`/sprints/${sprint.id}/tickets/${next.id}`}>Continue: {next.id} →</Link>}
-          <Link className="btn" href={`/sprints/${sprint.id}`}>Sprint board</Link>
+          {sprint.tickets.length ? (
+            <Link className="btn" href={`/sprints/${sprint.id}`}>Sprint board</Link>
+          ) : (
+            <Link className="btn primary" href={`/sprints/${sprint.id}/knowledge`}>Start the review →</Link>
+          )}
         </div>
       )}
     </div>

@@ -127,6 +127,12 @@ export class Tracer {
     return this;
   }
 
+  /** Replaces the last output line, for System.out.print, which keeps writing on the same line. */
+  replaceOut(line: string) {
+    this.out = [...this.out.slice(0, -1), line];
+    return this;
+  }
+
   step(line: number, note: string, extra: { ask?: Ask; error?: string } = {}) {
     this.steps.push({ line, note, frames: clone(this.frames), heap: clone(this.heap), out: [...this.out], ...extra });
     return this;

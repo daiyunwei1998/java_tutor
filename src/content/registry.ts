@@ -1,6 +1,7 @@
 import type { Sprint, Ticket } from "./types";
 import { sprint2dArrays } from "./sprints/s01-2d-arrays/sprint";
 import { sprintInheritance } from "./sprints/s02-inheritance/sprint";
+import { sprintRecursion } from "./sprints/s03-recursion/sprint";
 
 /** Site name shown in the top bar and browser tab. Sprint-specific stories live in each sprint's `project`. */
 export const SITE_NAME = "Java Dev Sprints";
@@ -9,7 +10,7 @@ export const SITE_NAME = "Java Dev Sprints";
  * All sprints, in order. To assign a new week: add a folder under src/content/sprints/, import it here,
  * set it to status "current" and the previous one to "done".
  */
-export const sprints: Sprint[] = [sprint2dArrays, sprintInheritance];
+export const sprints: Sprint[] = [sprint2dArrays, sprintInheritance, sprintRecursion];
 
 export function getSprint(id: string): Sprint | undefined {
   return sprints.find((s) => s.id === id);
