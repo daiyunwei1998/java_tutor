@@ -5,6 +5,7 @@ import { useState } from "react";
 import { getSprint } from "@/content/registry";
 import type { KnowledgeSection } from "@/content/types";
 import { Markdown } from "@/components/Markdown";
+import { MergeIdea, MergeRam, MergeTime } from "@/components/viz/MergeSortViz";
 import { TraversalViz } from "@/components/viz/TraversalViz";
 import { TraceViewer } from "./TraceViewer";
 
@@ -37,6 +38,12 @@ export function KnowledgePage({ sprintId, topicId }: { sprintId: string; topicId
             );
           case "trace":
             return <TraceViewer key={i} trace={s.trace} caption={s.caption} />;
+          case "merge-idea":
+            return <MergeIdea key={i} />;
+          case "merge-ram":
+            return <MergeRam key={i} />;
+          case "merge-time":
+            return <MergeTime key={i} />;
           case "check":
             return <Check key={`${topic.id}-${i}`} {...s} />;
           case "traversal-lab":
