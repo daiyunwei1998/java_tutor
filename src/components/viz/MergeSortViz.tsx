@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /*
  * Two idea-level pictures for merge sort. They group the work level by level to show the idea;
@@ -100,104 +100,207 @@ export function MergeIdea() {
   );
 }
 
-// ---------- the cost: a second array in RAM ----------
+// ---------- the cost: cache locality ----------
 
-const RAM_SIZE = 24;
-const ARRAY_AT = 2;
-const TEMP_AT = 13;
+const LINE = 2; // ints per cache line in this picture (a real 64-byte line holds 16)
+const HALVES = sortedBlocks(DATA, 4); // the input of the last merge
+const SORTED = sortedBlocks(DATA, 8);
 
-type RamStep = { elements: number[]; temp: (number | null)[] | null; garbage?: boolean; writing?: "elements" | "temp"; note: string };
+type Arr = "elements" | "temp";
+type Access = { arr: Arr; index: number; line: string; hit: boolean };
+type CacheStep = {
+  elements: number[];
+  temp: (number | null)[];
+  move: { from: Arr; fi: number; to: Arr; ti: number; value: number } | null;
+  accesses: Access[];
+  cache: string[]; // line ids such as "elements:0", one per cache slot
+  hits: number;
+  misses: number;
+};
 
-const RAM_STEPS: RamStep[] = (() => {
-  const steps: RamStep[] = [
-    { elements: DATA, temp: null, note: "Before sorting: the 8 ints use 8 × 4 = 32 bytes." },
-    { elements: DATA, temp: DATA.map(() => 0), writing: "temp", note: "`int[] temp = new int[n];` asks for a **second** block, just as big. Now 64 bytes." },
-  ];
-  let elements = DATA;
-  let temp: number[] = DATA.map(() => 0);
-  for (const size of [2, 4, 8]) {
-    temp = sortedBlocks(elements, size);
-    steps.push({ elements, temp, writing: "temp", note: `Merge into groups of ${size}: the result is written into \`temp\`, because writing straight into \`elements\` would overwrite numbers not read yet.` });
-    elements = temp;
-    steps.push({ elements, temp, writing: "elements", note: "Copy it back from `temp` into `elements`." });
+/** Replays the last merge and the copy back against a small cache that evicts the least recently used line. */
+function simulate(slots: number): CacheStep[] {
+  const mem = { elements: [...HALVES] as (number | null)[], temp: DATA.map(() => null) as (number | null)[] };
+  const cache: string[] = Array(slots).fill("");
+  const used: number[] = Array(slots).fill(0);
+  let clock = 0;
+  let hits = 0;
+  let misses = 0;
+  const touch = (arr: Arr, index: number): Access => {
+    const line = `${arr}:${Math.floor(index / LINE)}`;
+    let slot = cache.indexOf(line);
+    const hit = slot >= 0;
+    if (hit) hits++;
+    else {
+      misses++;
+      slot = used.indexOf(Math.min(...used));
+      cache[slot] = line;
+    }
+    used[slot] = ++clock;
+    return { arr, index, line, hit };
+  };
+  const snap = (move: CacheStep["move"], accesses: Access[]): CacheStep => ({
+    elements: [...mem.elements] as number[],
+    temp: [...mem.temp],
+    move,
+    accesses,
+    cache: [...cache],
+    hits,
+    misses,
+  });
+  const steps = [snap(null, [])];
+  const move = (from: Arr, fi: number, to: Arr, ti: number) => {
+    const accesses = [touch(from, fi), touch(to, ti)];
+    const value = mem[from][fi] as number;
+    mem[to][ti] = value;
+    steps.push(snap({ from, fi, to, ti, value }, accesses));
+  };
+  let i = 0;
+  let j = 4;
+  for (let k = 0; k < DATA.length; k++) {
+    const left = j >= 8 || (i < 4 && HALVES[i] < HALVES[j]);
+    move("elements", left ? i++ : j++, "temp", k);
   }
-  steps.push({ elements, temp, garbage: true, note: "`mergeSort` returns. `temp` is garbage now and Java can reclaim it, but **while sorting** we needed double the space." });
+  for (let k = 0; k < DATA.length; k++) move("temp", k, "elements", k);
   return steps;
-})();
+}
 
-const SIZES = [
-  { n: 1_000, label: "1 thousand" },
-  { n: 1_000_000, label: "1 million" },
-  { n: 500_000_000, label: "500 million" },
+const CACHES = [
+  { slots: 4, label: "4 lines: elements alone would fit" },
+  { slots: 8, label: "8 lines: elements and temp both fit" },
 ];
-const LIMIT = 3e9;
-const bytes = (b: number) => (b >= 1e9 ? `${b / 1e9} GB` : b >= 1e6 ? `${b / 1e6} MB` : `${b / 1e3} KB`);
+const RUNS = CACHES.map((c) => simulate(c.slots));
+
+// drawing positions
+const CELL = 60;
+const cellX = (i: number) => 96 + i * (CELL + 4) + Math.floor(i / LINE) * 22;
+const ROW_Y: Record<Arr, number> = { elements: 168, temp: 288 };
+const slotX = (i: number) => 96 + i * 83;
+const CACHE_Y = 32;
 
 export function MergeRam() {
+  const [pick, setPick] = useState(0);
   const [step, setStep] = useState(0);
-  const [size, setSize] = useState(0);
-  const s = RAM_STEPS[step];
-  const need = SIZES[size].n * 4;
+  const [playing, setPlaying] = useState(false);
+  const run = RUNS[pick];
+  const last = run.length - 1;
+  const s = run[step];
 
-  const cells = Array.from({ length: RAM_SIZE }, (_, i) => {
-    const e = i - ARRAY_AT;
-    const t = i - TEMP_AT;
-    if (e >= 0 && e < DATA.length) return { v: s.elements[e], tone: s.writing === "elements" ? "arr front" : "arr" };
-    if (s.temp && t >= 0 && t < DATA.length) return { v: s.temp[t], tone: s.garbage ? "used" : s.writing === "temp" ? "tmp front" : "tmp" };
-    return { v: "", tone: "free" };
-  });
-  const inUse = s.temp && !s.garbage ? 64 : 32;
+  useEffect(() => {
+    if (!playing) return;
+    if (step >= last) {
+      setPlaying(false);
+      return;
+    }
+    const t = setTimeout(() => setStep(step + 1), 1100);
+    return () => clearTimeout(t);
+  }, [playing, step, last]);
+
+  const go = (n: number) => {
+    setPlaying(false);
+    setStep(n);
+  };
+  const m = s.move;
+  const lineName = (id: string) => {
+    const [arr, n] = id.split(":");
+    return `${arr}[${Number(n) * LINE}..${Number(n) * LINE + 1}]`;
+  };
+  const note = !m
+    ? "The last merge is about to start. The cache is drawn empty. The CPU can only work on data that is in the cache."
+    : `${step <= DATA.length ? "Merge" : "Copy back"}: ${m.value} moves from ${m.from}[${m.fi}] to ${m.to}[${m.ti}]. ` +
+      s.accesses.map((a) => `${a.arr}[${a.index}] ${a.hit ? "is a HIT" : `is a MISS, so the whole line ${lineName(a.line)} is loaded`}`).join("; ") +
+      ".";
 
   return (
     <div className="card ms-card">
-      <strong>🧠 In RAM: the price of merge sort</strong>
-      <Steps step={step} last={RAM_STEPS.length - 1} set={setStep} />
-      <p className="ms-note" aria-live="polite">
-        {s.note.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((t, i) =>
-          t.startsWith("**") ? <strong key={i}>{t.slice(2, -2)}</strong> : t.startsWith("`") ? <code key={i}>{t.slice(1, -1)}</code> : t,
-        )}
-      </p>
-      <div className="ms-ram">
-        {cells.map((c, i) => (
-          <span key={i} className="ms-slot">
-            <span className={`ms-cell ${c.tone}`}>{c.v}</span>
-            <span className="ms-addr">{100 + i * 4}</span>
-          </span>
-        ))}
-      </div>
-      <div className="row small">
-        <span><span className="ms-key arr" /> elements</span>
-        <span><span className="ms-key tmp" /> temp</span>
-        <span><span className="ms-key free" /> free</span>
-        <strong>In use by the arrays: {inUse} bytes</strong>
-      </div>
-
-      <h3>Now make it big</h3>
-      <p className="small muted">Suppose your program may use at most 3 GB, and you sort this many ints:</p>
+      <strong>🧠 RAM and cache: merge sort keeps moving data between two arrays</strong>
       <div className="row">
-        {SIZES.map((o, i) => (
-          <button key={o.n} className={`btn small${size === i ? " primary" : ""}`} onClick={() => setSize(i)}>{o.label}</button>
+        <span className="small muted">Cache size:</span>
+        {CACHES.map((c, i) => (
+          <button key={c.slots} className={`btn small${pick === i ? " primary" : ""}`} onClick={() => { setPick(i); go(0); }}>{c.label}</button>
         ))}
       </div>
-      <div className="ms-bar" role="img" aria-label={`elements ${bytes(need)} plus temp ${bytes(need)}`}>
-        {need * 2 >= 1e8 ? (
-          <>
-            <span className="arr" style={{ width: `${(need / 4e9) * 100}%` }} />
-            <span className="tmp" style={{ width: `${(need / 4e9) * 100}%` }} />
-          </>
-        ) : (
-          <span className="arr" style={{ width: 3 }} />
-        )}
-        <i style={{ left: `${(LIMIT / 4e9) * 100}%` }}>3 GB limit</i>
+      <div className="row">
+        <Steps step={step} last={last} set={go} />
+        <button className="btn small" onClick={() => { if (step >= last) setStep(0); setPlaying(!playing); }}>{playing ? "⏸ Pause" : "⏵ Play"}</button>
       </div>
-      <p className="ms-note" aria-live="polite">
-        elements {bytes(need)} + temp {bytes(need)} = <strong>{bytes(need * 2)}</strong>.{" "}
-        {need * 2 > LIMIT
-          ? "💥 The data itself fits, but creating temp throws OutOfMemoryError."
-          : "It fits."}
+      <p className="ms-note" aria-live="polite">{note}</p>
+      <svg className="ms-svg" viewBox="0 0 760 350" role="img" aria-label={note}>
+        <defs>
+          <marker id="ms-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" className="move-head" /></marker>
+          <marker id="ms-load" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" className="load-head" /></marker>
+        </defs>
+        <text x="8" y={CACHE_Y + 22}>cache</text>
+        <text x="8" y={ROW_Y.elements - 28} className="dim">RAM</text>
+        <text x="8" y={ROW_Y.elements + 26}>elements</text>
+        <text x="8" y={ROW_Y.temp + 26}>temp</text>
+
+        {s.cache.map((id, i) => {
+          const [arr, n] = id.split(":");
+          const loaded = s.accesses.some((a) => !a.hit && a.line === id);
+          return (
+            <g key={i}>
+              <rect x={slotX(i)} y={CACHE_Y} width="76" height="36" rx="5" className={`slot ${arr || "empty"}${loaded ? " loaded" : ""}`} />
+              {id &&
+                [0, 1].map((k) => (
+                  <text key={k} x={slotX(i) + 20 + k * 36} y={CACHE_Y + 23} textAnchor="middle">{s[arr as Arr][Number(n) * LINE + k] ?? "·"}</text>
+                ))}
+              {id && <text x={slotX(i) + 38} y={CACHE_Y - 6} textAnchor="middle" className="dim tiny">{lineName(id)}</text>}
+            </g>
+          );
+        })}
+
+        {(["elements", "temp"] as Arr[]).map((arr) =>
+          s[arr].map((v, i) => {
+            const a = s.accesses.find((x) => x.arr === arr && x.index === i);
+            return (
+              <g key={`${arr}${i}`}>
+                <rect x={cellX(i)} y={ROW_Y[arr]} width={CELL} height="40" rx="5" className={`slot ${arr}${a ? (a.hit ? " hit" : " miss") : ""}`} />
+                <text x={cellX(i) + CELL / 2} y={ROW_Y[arr] + (a ? 19 : 25)} textAnchor="middle">{v ?? ""}</text>
+                <text x={cellX(i) + CELL / 2} y={ROW_Y[arr] + 54} textAnchor="middle" className="dim tiny">[{i}]</text>
+                {a && <text x={cellX(i) + CELL / 2} y={ROW_Y[arr] + 35} textAnchor="middle" className={a.hit ? "tag-hit" : "tag-miss"}>{a.hit ? "HIT" : "MISS"}</text>}
+              </g>
+            );
+          }),
+        )}
+
+        {/* a miss loads a whole line from RAM up into the cache */}
+        {s.accesses.filter((a) => !a.hit).map((a) => {
+          const first = Math.floor(a.index / LINE) * LINE;
+          const slot = s.cache.indexOf(a.line);
+          if (slot < 0) return null;
+          return <line key={a.line} className="load" x1={cellX(first) + CELL + 2} y1={ROW_Y[a.arr] - 2} x2={slotX(slot) + 38} y2={CACHE_Y + 40} markerEnd="url(#ms-load)" />;
+        })}
+
+        {/* the value being moved */}
+        {m && (() => {
+          const x1 = cellX(m.fi) + CELL / 2;
+          const x2 = cellX(m.ti) + CELL / 2;
+          const down = ROW_Y[m.to] > ROW_Y[m.from];
+          const y1 = down ? ROW_Y[m.from] + 40 : ROW_Y[m.from];
+          const y2 = down ? ROW_Y[m.to] : ROW_Y[m.to] + 40;
+          return (
+            <g key={step}>
+              <line className="move" x1={x1} y1={y1} x2={x2} y2={y2} markerEnd="url(#ms-head)" />
+              <g className="ms-fly" style={{ "--dx": `${x2 - x1}px`, "--dy": `${y2 - y1}px` } as React.CSSProperties}>
+                <circle cx={x1} cy={y1} r="14" />
+                <text x={x1} y={y1 + 5} textAnchor="middle">{m.value}</text>
+              </g>
+            </g>
+          );
+        })()}
+      </svg>
+      <p>
+        Hits <strong>{s.hits}</strong> · Misses (slow trips to RAM) <strong>{s.misses}</strong>
+        <span className="muted small"> · whole run: {run[last].misses} misses in {run[last].hits + run[last].misses} accesses</span>
+      </p>
+      <p className="small">
+        <strong>Locality:</strong> merge sort reads and writes in order, so the neighbour that came in with a line is used soon. The price is <code>temp</code>:
+        the same numbers now live in two places, so twice as many lines compete for the cache, and every merge level moves them there and back.
+        Switch the cache size and compare the misses.
       </p>
       <p className="small muted">
-        Selection sort and insertion sort rearrange the numbers inside the same array, with only a few extra variables. They are slower on big arrays, but they do not need the second block.
+        Simplified: 2 ints per line, comparisons are not counted, and the least recently used line is replaced. Real caches are far larger, so the same effect shows up with large arrays.
       </p>
     </div>
   );

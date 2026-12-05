@@ -120,7 +120,7 @@ factorial(0) returns 1
   {
     id: "merge-sort",
     title: "Reading merge sort",
-    summary: "First the idea, then the code, then what it costs in time and memory.",
+    summary: "First the idea, then the code, then what it costs in time and cache locality.",
     minutes: 12,
     sections: [
       {
@@ -140,7 +140,7 @@ To recognize merge sort, look for \`mergeSort\`, \`mergeSortHelper\` (the **recu
       { type: "trace", trace: T.mergeStep, caption: "The merge method: the last merge" },
       {
         type: "markdown",
-        md: "## What does it cost?\n\nFirst time, then memory. For memory, look at the array called `temp` in the code.",
+        md: "## What does it cost?\n\nFirst time, then memory: follow each number as it moves between `elements` and `temp`, and watch what the cache has to load.",
       },
       { type: "merge-time" },
       { type: "merge-ram" },
