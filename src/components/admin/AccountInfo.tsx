@@ -95,7 +95,7 @@ export function AccountInfo({ username }: { username: string }) {
         <h2>{detail.username}&apos;s board</h2>
         <span className="small muted" role="status">{moveMsg ?? "Drag a card to move it on the student's board. Click a card for a summary."}</span>
       </div>
-      {sprints.map((s) => (
+      {sprints.filter((s) => s.tickets.length).map((s) => (
         <div key={s.id} style={{ marginBottom: 16 }}>
           <div className="small muted" style={{ marginBottom: 6 }}>Sprint {s.number}: {s.topic}</div>
           <AdminBoard sprint={s} tickets={detail.tickets} busyKey={moving} onMove={moveTicket} onOpen={(ticket) => setSummary({ sprint: s, ticket })} />
@@ -103,7 +103,7 @@ export function AccountInfo({ username }: { username: string }) {
       ))}
 
       <h2>Ticket details</h2>
-      {sprints.map((s) => (
+      {sprints.filter((s) => s.tickets.length).map((s) => (
         <div key={s.id} className="card table-scroll" style={{ marginBottom: 12 }}>
           <div className="small muted" style={{ marginBottom: 6 }}>Sprint {s.number}: {s.topic}</div>
           <table className="data">

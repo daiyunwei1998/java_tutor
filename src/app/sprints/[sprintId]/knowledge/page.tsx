@@ -15,10 +15,10 @@ export default async function KnowledgeIndex({ params }: { params: Promise<{ spr
       <p className="muted small" style={{ margin: 0 }}>
         <Link href={`/sprints/${sprint.id}`}>Sprint {sprint.number} · {sprint.topic}</Link>
       </p>
-      <h1>Knowledge Space</h1>
+      <h1>{sprint.tickets.length ? "Knowledge Space" : `${sprint.topic} review`}</h1>
       <p className="muted">
-        Optional deep dives that go beyond the textbook. Each page is an interactive example: step through the code and watch memory change.
-        None of this is required for the tickets.
+        {sprint.reviewIntro ??
+          "Optional deep dives that go beyond the textbook. Each page is an interactive example: step through the code and watch memory change. None of this is required for the tickets."}
       </p>
       <div className="k-list">
         {sprint.knowledge.map((k, i) => (
