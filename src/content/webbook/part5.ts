@@ -342,7 +342,64 @@ The status code tells you which way to go: **4xx** → look at what the client s
 - The **database** stores shared data in tables designed with a **data model**; you can query it in **SQL**, call it safely from Java with **parameters**, and let an **ORM** write the everyday SQL.
 - **Sessions** let the server know who is asking; **Git** keeps your work safe; **hosting** puts it all online.
 
-That is the whole map. Your project's spec decides which parts you actually need, and now you can read every line of what you, or Claude, build for it.`,
+That is the whole map. Your project's spec decides which parts you actually need, and now you can read every line of what you, or Claude, build for it. The last chapter is a short tour of what bigger back ends add on top.`,
+      },
+    ],
+  },
+  {
+    id: "beyond",
+    part: "p5",
+    node: "hosting",
+    title: "Beyond the map: what bigger back ends add",
+    summary: "HTTPS certificates, caching, rate limiting, queues, many servers behind a load balancer, CDNs, tests and CI/CD: the words you will meet next, and the problem each one solves.",
+    minutes: 15,
+    sections: [
+      {
+        type: "markdown",
+        md: `The map you built is enough for a real project. Bigger apps add more parts to it, and a back-end course or internship will name them quickly. Here is each one as **the problem it solves**, with the volunteer app as the example. You do not need any of them for a first version.
+
+## HTTPS and certificates
+**Problem:** how does the browser know it is really talking to \`volunteer.example.org\`, and keep the conversation secret?
+The server holds a **certificate** signed by a trusted authority, proving it owns the domain. Behind it is **public-key cryptography**: anyone can encrypt with the public key, only the owner of the private key can decrypt. Hosts like Render and Vercel set this up for you; on your own server, the free **Let's Encrypt** does it.
+
+## Caching
+**Problem:** the same question is asked thousands of times (the shift list), and the answer rarely changes.
+Keep a copy of the answer in **memory** and serve it without asking the database; clear it when the data changes. Caches live in many places: the browser, a CDN, the server's memory, or a shared in-memory store such as **Redis**. The hard part is not storing; it is knowing when the copy is out of date.
+
+## Rate limiting
+**Problem:** a script sends 10,000 sign-up requests a second, crashing the server or filling the database.
+Count requests per user or per IP address, and answer **429 Too Many Requests** above a limit (say 10 per second).
+
+## Message queues and background jobs
+**Problem:** some work takes too long to do while the user waits: sending 300 reminder emails, building a report.
+The API puts a **job** on a **queue** and answers immediately ("we'll email you"). A separate **worker** program takes jobs off the queue and does them. If the worker crashes, the jobs wait in the queue instead of being lost.
+
+## Many servers: stateless apps and load balancers
+**Problem:** one server cannot handle all the users, or it goes down and takes the app with it.
+Run **several copies** of your app behind a **load balancer** that spreads requests between them. This only works if the app is **stateless**: no user data kept in one copy's memory or disk. Sessions go in the database or Redis, and uploaded files go in shared **object storage** (such as Amazon S3), so any copy can answer any request. (This is REST's statelessness rule paying off.)
+
+## CDN (Content Delivery Network)
+**Problem:** a user in Europe waits for every image to come from a server in Taiwan.
+A CDN keeps copies of static files on servers around the world and serves each user from the nearest one. Static hosts like Vercel and Netlify include one.
+
+## Tests and CI/CD
+**Problem:** a change to sign-ups quietly breaks cancellations, and nobody notices until a volunteer complains.
+**Unit tests** check one class (for example the service's rules) with JUnit; **integration tests** send real requests to the API. **CI** (continuous integration) runs all tests on every push, for example with GitHub Actions; **CD** (continuous delivery) deploys automatically when they pass, which is the deploy-on-push flow from the hosting chapter plus a safety check.
+
+## NoSQL databases
+**Problem:** some data does not fit neatly into tables, or must spread across many machines.
+Document stores (MongoDB), key-value stores (Redis) and others trade some of SQL's guarantees (joins, transactions) for flexibility or scale. For an app like this one, a relational database is the right default.`,
+      },
+      {
+        type: "quiz",
+        id: "beyond-quiz",
+        title: "Which tool fits?",
+        questions: [
+          { q: "Every visitor loads the same shift list, which changes a few times a day. The database is busy.", options: ["Rate limiting", "Caching", "A message queue"], answer: 1, explain: "Serve a stored copy; clear it when a shift changes." },
+          { q: "\"Send reminders\" takes two minutes and the coordinator's request times out.", options: ["A message queue with a background worker", "A CDN", "An index"], answer: 0, explain: "Answer at once, do the slow work in the background." },
+          { q: "You run three copies of the app. Users get logged out at random. Why?", options: ["The load balancer is broken", "Sessions are kept in one copy's memory; the app is not stateless", "HTTPS is missing"], answer: 1, explain: "Keep sessions in a shared store (or use tokens) so any copy can answer." },
+          { q: "Someone's script hammers POST /api/shifts/3/signups.", options: ["Rate limiting (429)", "A CDN", "A transaction"], answer: 0, explain: "Limit requests per user or IP." },
+        ],
       },
     ],
   },

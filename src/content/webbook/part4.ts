@@ -269,7 +269,7 @@ GROUP BY s.id, s.title;
       {
         type: "callout",
         tone: "info",
-        md: "This playground uses **SQLite**. Your project will probably use **PostgreSQL** online and **H2** while developing. Everything in this chapter works the same in all three; they differ in details such as how ids are generated and some built-in functions.",
+        md: "This playground uses **SQLite**. Your project will probably use **PostgreSQL** (or **MySQL**, which many courses use) online and **H2** while developing. Everything in this chapter works the same in all of them; they differ in details such as how ids are generated and some built-in functions.",
       },
     ],
   },
@@ -562,6 +562,116 @@ Both, for different jobs. Use the repository and its generated methods for every
             answer: 1,
             explain: "Annotation values must be constants in Java, which is a hint. Anywhere you build a query string at runtime (for example with EntityManager.createQuery), concatenation is as dangerous as in JDBC.",
           },
+        ],
+      },
+    ],
+  },
+  {
+    id: "transactions-indexes",
+    part: "p4",
+    node: "db",
+    title: "Transactions, constraints and indexes: correct and fast",
+    summary: "Two volunteers grab the last slot at the same moment. Make several steps all-or-nothing, let the database refuse bad data, and keep queries fast as tables grow.",
+    minutes: 20,
+    sections: [
+      {
+        type: "markdown",
+        md: `Your API now works for one user at a time. Real apps have many users at once, and data that must stay correct even when something fails halfway. The database has three tools for this.
+
+## 1 · Transactions: all or nothing
+
+The coordinator moves Amy from Saturday's shift to Sunday's. That is **two** SQL statements:
+
+\`\`\`sql
+DELETE FROM signups WHERE shift_id = 3 AND volunteer_id = 1;
+INSERT INTO signups (shift_id, volunteer_id) VALUES (4, 1);
+\`\`\`
+
+What if the server crashes, or the INSERT fails, after the DELETE? Amy has lost her shift and gained nothing. A **transaction** groups statements so they either **all** happen or **none** do:
+
+\`\`\`sql
+BEGIN;
+DELETE FROM signups WHERE shift_id = 3 AND volunteer_id = 1;
+INSERT INTO signups (shift_id, volunteer_id) VALUES (4, 1);
+COMMIT;      -- make both permanent. If anything fails before this: ROLLBACK, as if nothing happened
+\`\`\`
+
+Databases promise four properties for transactions, known as **ACID**:
+
+| | Means | In the example |
+|---|---|---|
+| **A**tomic | all or nothing | never "deleted but not inserted" |
+| **C**onsistent | rules (keys, constraints) hold before and after | no sign-up points at a missing shift |
+| **I**solated | transactions running at the same time do not see each other's half-done work | another request never sees Amy on zero shifts |
+| **D**urable | once committed, it survives a crash or power cut | |
+
+In Spring you rarely write \`BEGIN\` yourself. Put **\`@Transactional\`** on a service method, and everything it does with the database becomes one transaction: committed when the method returns, rolled back if it throws.
+
+\`\`\`java
+@Transactional
+public void move(Long volunteerId, Long fromShift, Long toShift) {
+    signups.deleteByShiftIdAndVolunteerId(fromShift, volunteerId);
+    signUp(toShift, volunteerId);      // throws 409 if the new shift is full → the delete is undone too
+}
+\`\`\`
+
+## 2 · Race conditions: the last slot
+
+Remember from the web-server chapter: Tomcat handles requests **at the same time**, on different threads. Imagine "Reading buddies" (shift 3, 2 slots) has one sign-up so far, so one slot is free. Ben and Dana press Sign up at the same moment:
+
+\`\`\`text
+time   request A (Ben)                     request B (Dana)
+ 1     count sign-ups for shift 3 → 1
+ 2                                         count sign-ups for shift 3 → 1
+ 3     1 < 2 slots, OK → INSERT Ben
+ 4                                         1 < 2 slots, OK → INSERT Dana
+       → 3 people on a 2-slot shift
+\`\`\`
+
+Each request was correct on its own; together they broke the rule. This is a **race condition**: the result depends on the timing. It almost never happens while you test alone, which is exactly why it is dangerous.
+
+Fixes, from simplest:
+
+- **Lock the row while you decide.** Inside the transaction, read the shift with \`SELECT … FOR UPDATE\`: a second request that wants the same shift waits until the first commits, then counts again. In Spring Data: put \`@Lock(LockModeType.PESSIMISTIC_WRITE)\` on the repository method that loads the shift, and call it from a \`@Transactional\` service method.
+- **Let the database refuse.** Some rules can be written into the table itself (next section). The database checks them itself for every write, even when two requests arrive at the same moment.
+
+## 3 · Constraints: rules the database enforces
+
+\`\`\`sql
+CREATE TABLE signups (
+  id           BIGINT PRIMARY KEY,
+  shift_id     BIGINT NOT NULL REFERENCES shifts(id),       -- foreign key: the shift must exist
+  volunteer_id BIGINT NOT NULL REFERENCES volunteers(id),
+  hours        INT CHECK (hours >= 0),                      -- no negative hours
+  UNIQUE (shift_id, volunteer_id)                           -- nobody signs up twice for one shift
+);
+\`\`\`
+
+\`NOT NULL\`, \`UNIQUE\`, \`CHECK\` and foreign keys are your last line of defence. Even if your Java code has a bug or a race, the database refuses the bad row with an error, and your service turns that error into **409 Conflict**. The same goes for "each email can sign up only once": a \`UNIQUE\` constraint on \`volunteers.email\`.
+
+## 4 · Indexes: finding rows fast
+
+\`SELECT * FROM signups WHERE shift_id = 3\`: without help, the database reads **every row** of \`signups\` to find the matching ones. With 8 rows that is nothing; with 5 million it is slow. An **index** is like the index at the back of a book: a sorted list of \`shift_id\` values pointing at their rows, so the database jumps straight to them.
+
+\`\`\`sql
+CREATE INDEX idx_signups_shift ON signups (shift_id);
+\`\`\`
+
+- Primary keys and \`UNIQUE\` columns get an index automatically.
+- Add one for columns you often search, join or sort by: foreign keys like \`shift_id\`, \`shift_date\`, \`email\`.
+- Indexes are not free: every INSERT and UPDATE must update them too, and they take space. Do not index everything; index what your queries need.
+- To see whether a query uses an index, ask the database for its plan: \`EXPLAIN SELECT …\` (PostgreSQL, MySQL).`,
+      },
+      {
+        type: "quiz",
+        id: "tx-quiz",
+        title: "Check yourself",
+        questions: [
+          { q: "A checkout creates an order row, then charges the card, then marks the order paid. The charge fails. With the whole method in one transaction, what is left in the database?", options: ["An unpaid order", "Nothing from this request: the transaction rolled back", "A paid order"], answer: 1, explain: "Atomic: all or nothing. (For steps outside the database, like a payment service, you also need to record what happened; transactions only cover the database.)" },
+          { q: "Why did the \"last slot\" bug never show up while you tested alone?", options: ["It only happens when two requests overlap in time", "Tests turn off threads", "Because the shift was empty"], answer: 0, explain: "A race condition needs two requests interleaving between the check and the insert." },
+          { q: "Which constraint stops the same volunteer signing up twice for one shift, even when two requests arrive at once?", options: ["NOT NULL on volunteer_id", "UNIQUE (shift_id, volunteer_id)", "An index on hours"], answer: 1, explain: "The database checks UNIQUE for every insert, so the second one fails no matter how the timing goes." },
+          { q: "Your shift-list page got slow after a year of data. The query filters by shift_date. What is the first thing to try?", options: ["A bigger server", "An index on shifts(shift_date), then check the plan with EXPLAIN", "Delete old shifts"], answer: 1, explain: "An index lets the database skip straight to the matching dates." },
+          { q: "In Spring, how do you make a service method one transaction?", options: ["@Transactional", "@Entity", "@RestController"], answer: 0, explain: "It commits when the method returns and rolls back when it throws." },
         ],
       },
     ],

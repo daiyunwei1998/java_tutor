@@ -384,6 +384,8 @@ Repository   — talks to the database: find, save, delete
                 (ShiftRepository)
 \`\`\`
 
+You may also hear this called **MVC** (Model–View–Controller): the controller receives the request, the model is your data and rules, and the view is what is sent back (here, JSON instead of an HTML page).
+
 Why not put everything in one class? For the same reason you split a big \`main\` into methods: each class has **one job**, so it is easier to read, test and change. The rules ("is the shift full?") do not care whether the request came over HTTP or from a test; the controller does not care how data is stored.
 
 ## The controller: routes → methods

@@ -9,15 +9,15 @@ Each sprint has its own mini project and story (Sprint 1: the Mini Photoshop at 
 - **Knowledge Space** per sprint (`/sprints/<id>/knowledge`): supplementary, deeper material that extends the
   Runestone CSJava book instead of repeating it. Each topic is a short single-page tutorial with an interactive
   code ↔ memory trace (stack frames, heap objects, reference arrows).
-- **Web Map** (`/web-map`): a 22-chapter book on how a web app works, in five parts (the big picture, the front end,
+- **Web Map** (`/web-map`): a 24-chapter book on how a web app works, in five parts (the big picture, the front end,
   the back end, data, users and going live). Every chapter opens with the architecture map as it stands so far: chapter 1
   shows only a client and a server, each chapter adds the part it explains (HTTP, DNS, web server, API, database,
   login, hosting), and the last chapter shows the full interactive map with an animated "follow one request" walkthrough.
   Covers client/server, HTTP messages, methods and status codes, DevTools, URLs and DNS, HTML forms, web servers (Tomcat),
   what an API is, REST, JSON, a Spring Boot API (controller → service → repository), data modelling, SQL with a real
   SQLite database in the browser (sql.js, `public/sqljs/`) and checkable exercises, JDBC and SQL injection vs
-  PreparedStatement (live demo), ORM with Spring Data JPA (Java call → SQL viewer, N + 1), sessions and password hashing,
-  Git, deployment and debugging by layer. Chapters: `src/content/webbook/` (assembled in `src/content/webmap.ts`);
+  PreparedStatement (live demo), transactions/constraints/indexes, ORM with Spring Data JPA (Java call → SQL viewer, N + 1), sessions and password hashing,
+  Git, deployment, debugging by layer, and a closing tour of caching, rate limiting, queues, scaling, CDN and CI/CD. Chapters: `src/content/webbook/` (assembled in `src/content/webmap.ts`);
   pretend REST server: `src/lib/webmap/mockServer.ts`.
 - **Accounts**: `stu` and `test` by default (password = username; it only tells accounts apart). Progress is stored
   in the database, so it follows the student to another computer. To add accounts, set
