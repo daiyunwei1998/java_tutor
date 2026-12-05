@@ -120,17 +120,30 @@ factorial(0) returns 1
   {
     id: "merge-sort",
     title: "Reading merge sort",
-    summary: "Three methods: one starts it, one splits recursively, one merges two sorted halves.",
-    minutes: 6,
+    summary: "First the idea, then the code, then what it costs in time and memory.",
+    minutes: 12,
     sections: [
       {
         type: "markdown",
-        md: `To recognize merge sort, look for \`mergeSort\`, \`mergeSortHelper\` (the **recursive** one) and \`merge\` (loops only).
+        md: "**Idea first.** Predict each step before you press Next.",
+      },
+      { type: "merge-idea" },
+      {
+        type: "markdown",
+        md: `## Now the code
+
+To recognize merge sort, look for \`mergeSort\`, \`mergeSortHelper\` (the **recursive** one) and \`merge\` (loops only).
 
 \`{86, 3, 43, 5}\` → split into \`{86, 3}\` \`{43, 5}\` → into single elements → merge to \`{3, 86}\` \`{5, 43}\` → merge to \`{3, 5, 43, 86}\``,
       },
       { type: "trace", trace: T.mergeSplit, caption: "The recursive part: which call runs when" },
       { type: "trace", trace: T.mergeStep, caption: "The merge method: the last merge" },
+      {
+        type: "markdown",
+        md: "## What does it cost?\n\nFirst time, then memory. For memory, look at the array called `temp` in the code.",
+      },
+      { type: "merge-time" },
+      { type: "merge-ram" },
       {
         type: "check",
         question: "Under what condition will a merge sort execute faster? (textbook)",

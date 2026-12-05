@@ -16,7 +16,7 @@ export const sprintRecursion: Sprint = {
     techLead: { name: "Kai", role: "Game Lead", avatar: "🕹️" },
   },
   reviewIntro:
-    "Four short lessons, about 30 minutes in total, using the code from CSJava Unit 11. Press Next, and answer each Predict question before moving on. Then use the rest of your session for the textbook's code practice (11.6).",
+    "Four short lessons, about 36 minutes in total, using the code from CSJava Unit 11. Press Next, and answer each Predict question before moving on. Then use the rest of your session for the textbook's code practice (11.6).",
   tickets: [],
   knowledge,
 };

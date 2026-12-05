@@ -132,6 +132,10 @@ export type KnowledgeSection =
   | { type: "markdown"; md: string }
   | { type: "callout"; tone: "info" | "warn"; md: string }
   | { type: "trace"; trace: Trace; caption?: string }
+  /** Idea-level merge sort pictures: split/merge, and the extra array in RAM. */
+  | { type: "merge-idea" }
+  | { type: "merge-ram" }
+  | { type: "merge-time" }
   /** A multiple-choice check on a piece of code; not graded or saved. */
   | { type: "check"; question: string; code?: string; options: string[]; answer: number; explain: string }
   | { type: "traversal-lab"; modes: TraversalMode[]; rows: number; cols: number };
