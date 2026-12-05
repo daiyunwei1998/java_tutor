@@ -735,3 +735,27 @@ div.code-panel > .code-top .editor-wrap { min-height: 220px; }
   .cm-panel { border-left: 0; border-top: 1px solid var(--border); max-height: none; order: -1; }
   .cm-code { max-height: 60vh; font-size: 13px; }
 }
+
+/* Web Map book: chapter map, contents, new widgets */
+.wm-chapter-map { margin: 12px 0 18px; }
+.wm-chapter-map figcaption { margin-top: 6px; }
+.wm-node.static { cursor: default; }
+.wm-node.fresh rect { stroke: var(--hl); stroke-width: 3.5; fill: var(--hl-soft); }
+.wm-node rect.wm-new { fill: var(--hl); stroke: none; }
+.wm-node .wm-new-text { font-size: 12px; font-weight: 800; fill: #fff !important; letter-spacing: 0.06em; }
+.wm-chapter-no { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9em; height: 1.9em; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: 0.8em; margin-right: 6px; vertical-align: middle; }
+.wm-part { margin-top: 22px; }
+.wm-part h2 { margin-bottom: 4px; }
+.wm-toc-item { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.wm-toc-item .wm-chapter-no { font-size: 14px; margin: 0; }
+.wm-toc-min { white-space: nowrap; }
+.wm-sql-task { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; margin: 8px 0; background: var(--surface-2); }
+.wm-sql-input { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: 13.5px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--code-bg); color: var(--text); margin: 6px 0; resize: vertical; }
+.wm-err { color: var(--bad); }
+.wm-anatomy { display: flex; flex-direction: column; gap: 3px; }
+.wm-anatomy-line { display: flex; gap: 8px; align-items: center; text-align: left; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; background: var(--code-bg); color: var(--text); cursor: pointer; font: inherit; }
+.wm-anatomy-line:hover { border-color: var(--accent); }
+.wm-anatomy-line.on { border-color: var(--hl); background: var(--hl-soft); }
+.wm-anatomy-line.blank code { color: var(--muted); font-style: italic; }
+.wm-anatomy-line code { font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-all; background: none; padding: 0; }
+.wm-anatomy-tag { flex: 0 0 92px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
