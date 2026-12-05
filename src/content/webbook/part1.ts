@@ -98,78 +98,247 @@ Each chapter adds a part to the map. By the end, the single box called *Server* 
     node: "internet",
     adds: ["internet"],
     title: "HTTP: what a request and a response look like",
-    summary: "Client and server agree on one language, HTTP. A message is plain text with a first line, headers and an optional body.",
-    minutes: 12,
+    summary: "Client and server agree on one language, HTTP. Take one request and one response apart, line by line, and meet the status code: the server's one-number answer.",
+    minutes: 20,
     sections: [
       {
         type: "markdown",
-        md: `A client and a server may be written in different languages (JavaScript in the browser, Java on the server), so they need a shared language for their messages. On the web that language is **HTTP** (HyperText Transfer Protocol).
+        md: `The browser and the server may be written in different programming languages (JavaScript in the browser, Java on the server), and they run on different computers. To understand each other, they follow a shared set of rules for their messages: **HTTP** (HyperText Transfer Protocol). A *protocol* is just an agreed way of talking, like the rule that a letter has an address on the envelope and the message inside.
 
-The surprising part: an HTTP message is mostly **plain text** you can read. Every request and every response has the same three-part shape:
+That picture is worth keeping:
 
-1. **A first line**: for a request, *what* you want (method, path, version); for a response, *how it went* (version, status code).
-2. **Headers**: \`Name: value\` lines with extra information about the message.
-3. **A blank line, then the body** (optional): the actual data, often JSON.
+- the internet is the postal service: it carries **envelopes** from one computer's address to another (the next chapters and the DNS chapter show how addresses work);
+- **HTTP is what is written on the paper inside**: what you want, some extra notes, and maybe something attached.
 
-Click each line below to see what it does.`,
+The surprising part is that an HTTP message is **plain text** that you can read. This chapter reads one request and its response, one line at a time.`,
       },
-      { type: "widget", widget: "http-anatomy" },
       {
         type: "markdown",
-        md: `## Headers you will meet again
+        md: `## 1 · The request: what the client wants
 
-| Header | Sent in | Meaning |
+Here is the request the volunteer app sends when Amy signs up for shift 3. Click each line.`,
+      },
+      { type: "widget", widget: "http-anatomy", config: "request" },
+      {
+        type: "markdown",
+        md: `A request has up to four parts, always in this order.
+
+**① The request line** is the most important line. It has three pieces separated by spaces:
+
+\`\`\`text
+POST   /api/shifts/3/signups   HTTP/1.1
+└┬─┘   └─────────┬─────────┘   └──┬───┘
+method         path            version
+\`\`\`
+
+- The **method** is a verb: *what kind of thing* you want done. \`GET\` = "give me", \`POST\` = "here is something new", \`PUT\`/\`PATCH\` = "change this", \`DELETE\` = "remove this". Chapter 4 is all about them.
+- The **path** names *which thing*: here, the sign-ups of shift 3. It is the part of the address after the website's name.
+- The **version** of HTTP. You can ignore it.
+
+**② Headers** are extra notes, one per line, always \`Name: value\`. They are like what is written on the outside of a parcel: who it is for, what is inside, how to handle it. A request usually has between five and twenty of them. You only need a few:
+
+| Header | Means |
+|---|---|
+| \`Host: volunteer.example.org\` | which website (one server computer can host many) |
+| \`Content-Type: application/json\` | "the body I am sending is JSON" |
+| \`Accept: application/json\` | "please answer in JSON" |
+| \`Cookie: session=s1x42\` | who is asking (the login chapter) |
+
+**③ An empty line** marks the end of the headers. That is how the server knows where the notes stop.
+
+**④ The body** is the data itself, here \`{"volunteer": "Amy"}\`. Only some requests have one: a \`GET\` just asks, so its body is empty; a \`POST\` that creates something carries the new data.`,
+      },
+      {
+        type: "quiz",
+        id: "http-request-quiz",
+        title: "Read a request",
+        questions: [
+          {
+            q: "In this request, what is the **method** and what is the **path**?",
+            code: "GET /api/shifts HTTP/1.1\nHost: volunteer.example.org\nAccept: application/json",
+            options: ["GET and volunteer.example.org", "GET and /api/shifts", "HTTP/1.1 and /api/shifts"],
+            answer: 1,
+            explain: "The first line is METHOD PATH VERSION. The site's name is in the Host header, not in the path.",
+          },
+          {
+            q: "Why does that GET request have no body?",
+            options: ["It was cut off", "A GET only asks for something; the path already says what", "Headers replace the body"],
+            answer: 1,
+            explain: "Bodies carry data you send. Asking for the shift list needs no data.",
+          },
+          {
+            q: "How does the server know where the headers end and the body starts?",
+            options: ["The body is always on line 4", "An empty line separates them", "There is a header called Body"],
+            answer: 1,
+            explain: "Headers continue until the first empty line.",
+          },
+        ],
+      },
+      {
+        type: "markdown",
+        md: `## 2 · The response: how it went
+
+Every request gets exactly one response. It has the same shape, with one difference: the first line is a **status line**.`,
+      },
+      { type: "widget", widget: "http-anatomy", config: "response" },
+      {
+        type: "markdown",
+        md: `\`\`\`text
+HTTP/1.1   201   Created
+└──┬───┘   └┬┘   └──┬──┘
+ version  code   reason (for humans)
+\`\`\`
+
+## 3 · Status codes: the server's one-number answer
+
+Imagine ordering at a restaurant counter. The answer can be "here you go", "we've moved to the counter next door", "we don't have that dish", or "sorry, the kitchen is on fire". The **status code** is that answer as a three-digit number, so a program can react without reading any text.
+
+You never need to memorize all of them, because **the first digit tells you the family**:
+
+| First digit | Family | Restaurant version | In one sentence |
+|---|---|---|---|
+| **2**xx | Success | "Here you go" | It worked. |
+| **3**xx | Redirection | "We moved, go next door" | What you want is somewhere else; the browser usually follows by itself. |
+| **4**xx | Client error | "We don't have that" / "you can't order that" | **Your request** has a problem. Fix what you sent. |
+| **5**xx | Server error | "The kitchen is on fire" | **The server** failed; your request may have been fine. |
+
+And the handful you will meet all the time:
+
+| Code | Name | When you see it |
 |---|---|---|
-| \`Host\` | request | which site you want (one server can host many) |
-| \`Content-Type\` | both | what format the body is in: \`application/json\`, \`text/html\` … |
-| \`Accept\` | request | what format the client would like back |
-| \`Cookie\` / \`Set-Cookie\` | request / response | how the server remembers you (Part V) |
-| \`Location\` | response | where a newly created thing lives |
-| \`Content-Length\` | both | how many bytes the body has, so the reader knows where it ends |
+| **200** | OK | the normal "it worked, here is the answer" |
+| **201** | Created | something new was made (Amy's sign-up), and a \`Location\` header says where it lives |
+| **204** | No Content | it worked, and there is nothing to send back (after deleting something) |
+| **301** | Moved Permanently | the address changed; a \`Location\` header gives the new one. Type \`http://\` in front of many sites and you get a 301 to the \`https://\` version |
+| **400** | Bad Request | the data you sent does not make sense (an empty name, broken JSON) |
+| **401** | Unauthorized | "log in first" |
+| **403** | Forbidden | "I know who you are, and you may not do this" |
+| **404** | Not Found | there is nothing at that path |
+| **500** | Internal Server Error | the server's code crashed: usually a bug for the back-end developer to fix |
 
-## Two facts about HTTP that shape everything
+Chapter 5 practises choosing the right code for each situation. For now, the first digit is enough: **2 good, 3 look elsewhere, 4 your fault, 5 server's fault.**
 
-**HTTP is stateless.** Each request is complete on its own; the server does not automatically remember the previous one. That is why every request repeats the \`Host\`, the cookie, and so on. Chapter "Login and sessions" shows how sites remember you anyway.
+## 4 · Response headers and body
 
-**HTTPS is HTTP inside an encrypted tunnel.** The messages are exactly the same, but nobody between you and the server (the café Wi-Fi, your internet provider) can read or change them. Real apps always use HTTPS; you will see plain \`http://\` only on \`localhost\` while developing.`,
+Response headers work exactly like request headers: \`Content-Type\` says what the body is (\`application/json\` for data, \`text/html\` for a web page), \`Location\` says where something new or moved lives, \`Set-Cookie\` asks the browser to remember something. Then an empty line, then the **body**: here, the new sign-up as JSON, including the \`id\` the server gave it.`,
+      },
+      {
+        type: "quiz",
+        id: "http-response-quiz",
+        title: "Read a response",
+        questions: [
+          {
+            q: "A response starts with `HTTP/1.1 404 Not Found`. What happened?",
+            options: ["The server crashed", "The request reached the server, but there is nothing at that path", "The internet connection failed"],
+            answer: 1,
+            explain: "A 404 is an answer from the server: it is there, but the thing you asked for is not.",
+          },
+          {
+            q: "Your page shows an error. The status is **503**. Before reading anything else, what do you know?",
+            options: ["Your request was wrong", "The problem is on the server side", "It actually worked"],
+            answer: 1,
+            explain: "5xx means the server could not handle it (503: temporarily unavailable, for example while it restarts).",
+          },
+          {
+            q: "Which status fits \"the sign-up was saved, here it is\"?",
+            options: ["200 OK", "201 Created", "204 No Content"],
+            answer: 1,
+            explain: "Something new was created: 201, with its address in the Location header.",
+          },
+          {
+            q: "You open `http://volunteer.example.org` and end up on `https://volunteer.example.org`. What did the first response most likely say?",
+            options: ["200", "301 with a Location header", "404"],
+            answer: 1,
+            explain: "A redirect: the browser read the Location header and asked again at the new address.",
+          },
+        ],
+      },
+      {
+        type: "markdown",
+        md: `## 5 · Two facts about HTTP that shape everything
+
+**HTTP is stateless.** Each request is complete on its own, and the server does not automatically remember the previous one, just as a shop assistant serving a queue does not remember your last visit. That is why every request repeats the \`Host\`, the cookie, and so on. The login chapter shows how sites remember you anyway.
+
+**HTTPS is HTTP in a sealed envelope.** The messages are exactly the same, but they are encrypted, so nobody between you and the server (the café Wi-Fi, your internet provider) can read or change them. Real apps always use HTTPS; you see plain \`http://\` only on \`localhost\` while developing.
+
+You have now read messages on paper. In the next chapter you watch **real** ones fly past in your own browser.`,
       },
       {
         type: "callout",
         tone: "info",
         md: "Newer versions (HTTP/2 and HTTP/3) pack the same information into a faster binary format, but the method, path, headers, status and body mean exactly the same. DevTools shows them as text either way.",
       },
+    ],
+  },
+  {
+    id: "devtools-network",
+    part: "p1",
+    node: "browser",
+    title: "See it for real: DevTools and the Network tab",
+    summary: "Open your browser's DevTools, press buttons that send real requests to this website's server, and find every answer in the Network tab.",
+    minutes: 25,
+    sections: [
       {
-        type: "quiz",
-        id: "http-messages-quiz",
-        title: "Read the messages",
-        questions: [
-          {
-            q: "In this request, what is the path?",
-            code: "GET /api/shifts?date=2026-12-06 HTTP/1.1\nHost: volunteer.example.org\nAccept: application/json",
-            options: ["volunteer.example.org", "/api/shifts?date=2026-12-06", "application/json"],
-            answer: 1,
-            explain: "The first line is METHOD PATH VERSION. The path (with its query string) says which resource; Host says which site.",
-          },
-          {
-            q: "How does the server know where the headers end and the body starts?",
-            options: ["The body is always on line 4", "An empty line separates them", "The body is in a header called Body"],
-            answer: 1,
-            explain: "Headers end at the first blank line; everything after it is the body.",
-          },
-          {
-            q: "A response starts with `HTTP/1.1 404 Not Found`. What does the number tell the client?",
-            options: ["How many bytes follow", "How the request went (here: the thing asked for does not exist)", "The server's port"],
-            answer: 1,
-            explain: "That is the status code. The chapter on status codes is all about them.",
-          },
-          {
-            q: "The server answered request 1 with your shift list. Does it automatically know that request 2 is from the same person?",
-            options: ["Yes, servers remember every client", "No, HTTP is stateless; each request must carry what the server needs, such as a cookie"],
-            answer: 1,
-            explain: "Statelessness is why cookies and sessions exist.",
-          },
-        ],
+        type: "markdown",
+        md: `Every browser has a built-in toolbox for web developers called **DevTools**. Its **Network** tab lists every request the page sends and every response that comes back: method, path, status, headers, body. When an app "doesn't work", the first question a web developer asks is: **what did the browser send, and what came back?** The Network tab answers that.
+
+This chapter is hands-on. You need a computer (not a phone) with Chrome, Edge or Firefox.
+
+## Step 0 · Open DevTools on this page
+
+1. Press **F12** (Windows) or **⌘ ⌥ I** (Mac). Or right-click anywhere on this page → **Inspect**.
+2. At the top of the panel that opens, click the **Network** tab. (If you don't see it, click **»** to show more tabs.)
+3. Click the **Fetch/XHR** filter button. It hides pictures, styles and scripts, and keeps only the data requests that the page's code sends.
+4. Keep this panel open for the whole chapter. **DevTools only records requests made while it is open.**
+
+## How to read the Network tab
+
+Each request is one **row**. The columns you need:
+
+| Column | Shows |
+|---|---|
+| **Name** | the last part of the path (\`shifts\`, \`signups\`, …) |
+| **Status** | the status code; failed requests are shown in red |
+| **Type** | \`fetch\` for data requests made by the page's code |
+
+Click a row to open its details, then use the tabs along the top:
+
+| Tab | Shows | Where it is in the message |
+|---|---|---|
+| **Headers** | *General*: URL, method, status. Then *Response Headers* and *Request Headers* | the first line and the headers |
+| **Payload** | the data the browser sent (only for requests that have a body) | the request body |
+| **Preview** | the response body, formatted (JSON as a tree you can open) | the response body |
+| **Response** | the response body, raw text | the response body |
+
+Two useful buttons: **🚫 Clear** empties the list, and **Preserve log** keeps the list when the page reloads or changes.
+
+## The lab
+
+Press each button **with the Network tab open**. A new row appears for each request. The page does not show you the answers: find them in DevTools, then answer here. The \`x-lab-code\` questions use a value that changes on every request, so the only place to find it is the Network tab.`,
       },
+      { type: "widget", widget: "network-lab" },
+      {
+        type: "callout",
+        tone: "lead",
+        md: "**Make it a habit.** Whenever something on a web page does not work (your own project included), open the Network tab first: Was a request sent? With what method, path and body? Which status came back, and what does the response body say? Most bugs are found in those four questions.",
+      },
+      {
+        type: "markdown",
+        md: `## Bonus: the same request from the terminal
+
+DevTools is not the only way to see HTTP. The command-line tool \`curl\` (installed on Mac, Linux and Windows 10+) sends a request and prints the answer. \`-i\` shows the status line and headers too:
+
+\`\`\`text
+curl -i https://<this website>/api/lab/shifts
+\`\`\`
+
+Replace \`<this website>\` with the address in your browser's address bar. You will see the same status, headers and JSON body you found in DevTools, with no browser involved. Later, you will test your own Spring Boot API exactly like this.
+
+## No computer right now?
+
+On a phone or tablet you cannot open DevTools. This practice panel imitates the Network tab, so you can learn where things are; do the real lab above when you are at a computer.`,
+      },
+      { type: "widget", widget: "network-panel" },
     ],
   },
   {
@@ -216,24 +385,40 @@ Try it: send requests to the pretend server below. Use **Send again** to see ide
     id: "status-codes",
     part: "p1",
     node: "internet",
-    title: "Status codes: what the server is telling you",
-    summary: "The three-digit number at the top of every response. The first digit already says who is at fault.",
-    minutes: 6,
+    title: "Status codes: choosing the right answer",
+    summary: "When you write the server, which code should it send? The common codes in detail, the decisions people get wrong, and practice.",
+    minutes: 12,
     sections: [
       {
         type: "markdown",
-        md: `The status code is the server's one-number summary, so the front end can react without reading the whole body. The **first digit** groups them:
+        md: `Chapter 2 gave you the families (**2 good, 3 look elsewhere, 4 your fault, 5 server's fault**) and the lab showed real ones. This chapter is about the other side: when **you** write the server, which code should it send? Picking well matters, because the front end, other developers and tools all decide what to do from this one number.
 
-| Range | Meaning | Common ones |
+## The codes in more detail
+
+| Code | Send it when | Example in the volunteer app |
 |---|---|---|
-| **2xx** | it worked | 200 OK · 201 Created · 204 No Content |
-| **3xx** | look somewhere else | 301 Moved Permanently · 304 Not Modified |
-| **4xx** | **your request** has a problem | 400 Bad Request · 401 Unauthorized · 403 Forbidden · 404 Not Found · 405 Method Not Allowed · 409 Conflict |
-| **5xx** | **the server** has a problem | 500 Internal Server Error · 503 Service Unavailable |
+| **200** OK | a read or change worked and you send data back | the shift list; the updated shift after a PATCH |
+| **201** Created | a POST made something new; add a \`Location\` header | a new sign-up |
+| **204** No Content | it worked and there is nothing to say | a sign-up was cancelled |
+| **301** Moved Permanently | an address changed for good; browsers and search engines remember the new one | \`/shifts\` moved to \`/api/shifts\` |
+| **302** Found | a temporary redirect: "go there this time" | after logging in, go to the page you wanted |
+| **304** Not Modified | the browser already has the latest copy; nothing is re-sent (caching) | the logo you loaded yesterday |
+| **400** Bad Request | the data is broken or breaks a rule | an empty name, slots = -3, JSON missing a brace |
+| **401** Unauthorized | the server does not know who you are | no login, or the session expired |
+| **403** Forbidden | it knows who you are, and you are not allowed | a volunteer deleting a shift (coordinators only) |
+| **404** Not Found | nothing exists at that path | shift 99 |
+| **405** Method Not Allowed | the path exists, but not with that method | \`DELETE /api/shifts\` (the whole list) |
+| **409** Conflict | the request is valid but clashes with the current data | the shift is full; already signed up |
+| **500** Internal Server Error | your code threw an exception you did not handle | a NullPointerException |
+| **503** Service Unavailable | the server is overloaded or restarting | a free host waking up |
 
-Why it matters when debugging: a 4xx means "fix what you sent"; a 5xx means "the server crashed or is down; your request may have been fine".
+## Three decisions people get wrong
 
-**401 vs 403:** 401 = "I don't know who you are" (log in). 403 = "I know who you are, and you're not allowed".`,
+- **401 or 403?** Ask: *would logging in help?* If yes, 401. If the user is logged in and still may not, 403.
+- **400 or 409?** 400 when the request is wrong **on its own** (an empty name is always wrong). 409 when it is fine on its own but **the current data** makes it impossible (a full shift: the same request would have worked yesterday).
+- **Never answer an error with 200.** Some APIs send \`200\` with \`{"error": "full"}\` in the body. Then the browser, DevTools and every tool believe it worked. Let the status code tell the truth, and explain the details in the body.
+
+A **500** should never be sent on purpose. It means "my code crashed". When you see one in your own project, the server's log has the exception and the line number.`,
       },
       {
         type: "quiz",
@@ -247,136 +432,6 @@ Why it matters when debugging: a 4xx means "fix what you sent"; a 5xx means "the
           { q: "A logged-in volunteer tries to delete a shift, which only coordinators may do.", options: ["401", "403", "405"], answer: 1, explain: "Known user, not allowed: 403 Forbidden." },
           { q: "The shift is already full.", options: ["400", "409", "503"], answer: 1, explain: "The request makes sense but conflicts with the current state: 409 Conflict." },
           { q: "The server code throws a NullPointerException while handling the request.", options: ["400", "404", "500"], answer: 2, explain: "A bug on the server side: 500 Internal Server Error." },
-        ],
-      },
-    ],
-  },
-  {
-    id: "devtools-network",
-    part: "p1",
-    node: "browser",
-    title: "DevTools: the Network tab",
-    summary: "Watch every request a page makes: method, status, headers, payload and response. Practise on a simulated panel, then on the real thing.",
-    minutes: 15,
-    sections: [
-      {
-        type: "markdown",
-        md: `When a page "doesn't work", the first question a web developer asks is: **what did the browser send, and what came back?** The Network tab answers exactly that, for every request.
-
-**Open DevTools:** press **F12** (Windows) or **⌘ ⌥ I** (Mac), or right-click the page → *Inspect*. Then pick the **Network** tab.
-
-What you see:
-
-| Column / tab | What it tells you |
-|---|---|
-| **Name** | the last part of the URL that was requested |
-| **Method** | GET, POST, … |
-| **Status** | the server's answer: 200, 201, 404, … |
-| **Type** | \`document\` (a page), \`fetch\` (a request made by JavaScript), \`script\`, \`stylesheet\`, \`png\` … |
-| **Headers** tab | full URL, method, status, request and response headers |
-| **Payload** tab | the data the browser sent (query string or body) |
-| **Preview / Response** | what the server sent back (formatted / raw) |
-
-Tips: the **Fetch/XHR** filter hides everything except data requests. **Preserve log** keeps the list when the page reloads. The list only records requests made **while DevTools is open**, so open it first, then reload.
-
-## Practice panel
-
-This is a simulated volunteer app with a simulated Network panel. Use the app on the left (load it, sign up, cancel), then inspect the requests to answer the questions below. Every answer can be found in the panel.`,
-      },
-      { type: "widget", widget: "network-panel" },
-      {
-        type: "quiz",
-        id: "network-sim-quiz",
-        title: "Find the answers in the practice panel",
-        questions: [
-          {
-            q: "Press **Load page**. Which request returned the list of shifts, and with which method?",
-            options: ["shifts · GET", "shifts · POST", "index.html · GET", "app.js · GET"],
-            answer: 0,
-            explain: "The page (index.html) and its script (app.js) load first; then the script fetches the data with GET /api/shifts (type fetch).",
-          },
-          {
-            q: "Turn on the **Fetch/XHR** filter after loading the page. How many requests are left?",
-            options: ["1", "2", "4"],
-            answer: 1,
-            explain: "Only requests made by JavaScript remain: shifts and me. The page, the script and the stylesheet are hidden.",
-          },
-          {
-            q: "Sign up for **Reading buddies**. What status code did the sign-up request get?",
-            options: ["200 OK", "201 Created", "204 No Content"],
-            answer: 1,
-            explain: "A POST that creates something answers 201 Created. Look at the Status column or the Headers tab.",
-          },
-          {
-            q: "Open the sign-up request's **Payload** tab. What did the browser send?",
-            options: ['{"volunteer": "Amy"}', '{"shiftId": 3}', "Nothing; the data was in the URL"],
-            answer: 0,
-            explain: "The shift is identified by the path (/api/shifts/3/signups); the body only carries who is signing up.",
-          },
-          {
-            q: "In the same request's response headers, what is the **Location**?",
-            options: ["/api/shifts/3", "/api/signups/3", "/api/signups/2"],
-            answer: 1,
-            explain: "201 Created usually comes with a Location header saying where the new resource lives: the new signup got id 3. (/api/shifts/3 is the shift, not the signup.)",
-          },
-          {
-            q: "Sign up for Reading buddies **again**. What happens, and why?",
-            options: ["201 again, a second signup", "409 Conflict: Amy is already signed up", "404 Not Found"],
-            answer: 1,
-            explain: "409 Conflict means the request was understood but clashes with the current state of the data. The Response tab says why.",
-          },
-          {
-            q: "Cancel the signup. Which method and status does that request show?",
-            options: ["POST · 200", "DELETE · 204", "DELETE · 404"],
-            answer: 1,
-            explain: "DELETE removes the resource; 204 No Content means \"done, nothing to send back\", which is why the Response tab is empty.",
-          },
-        ],
-      },
-      {
-        type: "markdown",
-        md: `## Now the real thing
-
-Do this on **this website**:
-
-1. Open the **Dashboard** in a new tab and open DevTools → **Network**.
-2. Reload the page (**F5** or **⌘ R**).
-3. Turn on the **Fetch/XHR** filter and click the request named **issued** (its full path is \`/api/tickets/issued\`). It is how the site finds out which tickets your teacher has switched on.
-4. Look at its **Headers** and **Preview** tabs to answer the questions.`,
-      },
-      {
-        type: "quiz",
-        id: "network-real-quiz",
-        title: "On the real Dashboard",
-        questions: [
-          {
-            q: "Which method does the `issued` request use?",
-            options: ["GET", "POST", "PUT"],
-            answer: 0,
-            explain: "It only reads the teacher's settings, so it is a GET.",
-          },
-          {
-            q: "In its **Response Headers**, what is the `content-type`?",
-            options: ["text/html", "application/json", "image/png"],
-            answer: 1,
-            explain: "The API answers with JSON, and says so in the content-type header (charset details may follow).",
-          },
-          {
-            q: "In the **Preview** tab, what is the top-level key of the JSON object?",
-            options: ["tickets", "overrides", "issued"],
-            answer: 1,
-            explain: "The response looks like {\"overrides\": {…}}: ticket ids the teacher switched on or off.",
-          },
-          {
-            q: "The Network list was empty when you first opened DevTools. Why?",
-            options: [
-              "The page made no requests",
-              "DevTools only records requests made while it is open, so you have to reload",
-              "Requests are hidden until you log in",
-            ],
-            answer: 1,
-            explain: "Open DevTools first, then reload. Turn on Preserve log if you need requests from before a page navigation.",
-          },
         ],
       },
     ],

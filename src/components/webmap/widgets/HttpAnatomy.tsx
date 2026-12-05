@@ -16,7 +16,7 @@ const REQUEST: Line[] = [
 ];
 
 const RESPONSE: Line[] = [
-  { text: "HTTP/1.1 201 Created", part: "Status line", explain: "The version, the **status code** `201` and its text. 2xx means it worked; 201 means something new was created." },
+  { text: "HTTP/1.1 201 Created", part: "Status line", explain: "The version, then the **status code** `201` and a short text for humans, `Created`. The code is the server's one-number summary of how it went; the section below explains them." },
   { text: "Content-Type: application/json", part: "Header", explain: "The body that follows is JSON." },
   { text: "Location: /api/signups/7", part: "Header", explain: "Where the new sign-up now lives. The client can GET this path later." },
   { text: "Content-Length: 43", part: "Header", explain: "The body is 43 bytes long, so the client knows when it has read all of it." },
@@ -41,15 +41,16 @@ function Message({ title, lines, sel, onSel }: { title: string; lines: Line[]; s
 }
 
 /** A request and its response; click any line to see what it is for. */
-export function HttpAnatomy() {
-  const [sel, setSel] = useState<{ side: "req" | "res"; i: number }>({ side: "req", i: 0 });
+export function HttpAnatomy({ only }: { only?: "request" | "response" }) {
+  const [sel, setSel] = useState<{ side: "req" | "res"; i: number }>({ side: only === "response" ? "res" : "req", i: 0 });
   const line = (sel.side === "req" ? REQUEST : RESPONSE)[sel.i];
   return (
     <div className="wm-widget">
-      <h4>🔍 Anatomy of one request and its response</h4>
-      <div className="wm-grid2">
-        <Message title="Request (browser → server)" lines={REQUEST} sel={sel.side === "req" ? sel.i : null} onSel={(i) => setSel({ side: "req", i })} />
-        <Message title="Response (server → browser)" lines={RESPONSE} sel={sel.side === "res" ? sel.i : null} onSel={(i) => setSel({ side: "res", i })} />
+      <h4>🔍 {only === "request" ? "A request, line by line" : only === "response" ? "A response, line by line" : "Anatomy of one request and its response"}</h4>
+      <p className="small muted" style={{ marginTop: 0 }}>Click any line to see what it does.</p>
+      <div className={only ? "" : "wm-grid2"}>
+        {only !== "response" && <Message title="Request (browser → server)" lines={REQUEST} sel={sel.side === "req" ? sel.i : null} onSel={(i) => setSel({ side: "req", i })} />}
+        {only !== "request" && <Message title="Response (server → browser)" lines={RESPONSE} sel={sel.side === "res" ? sel.i : null} onSel={(i) => setSel({ side: "res", i })} />}
       </div>
       <div className="callout lead" aria-live="polite">
         <strong>{line.part}</strong>

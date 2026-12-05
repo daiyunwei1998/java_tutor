@@ -10,6 +10,7 @@ export type WebWidgetId =
   | "dns-lookup"
   | "auth-demo"
   | "network-panel"
+  | "network-lab"
   | "sql-playground"
   | "injection-demo"
   | "orm-viewer"

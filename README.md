@@ -18,7 +18,8 @@ Each sprint has its own mini project and story (Sprint 1: the Mini Photoshop at 
   SQLite database in the browser (sql.js, `public/sqljs/`) and checkable exercises, JDBC and SQL injection vs
   PreparedStatement (live demo), transactions/constraints/indexes, ORM with Spring Data JPA (Java call → SQL viewer, N + 1), sessions and password hashing,
   Git, deployment, debugging by layer, and a closing tour of caching, rate limiting, queues, scaling, CDN and CI/CD. Chapters: `src/content/webbook/` (assembled in `src/content/webmap.ts`);
-  pretend REST server: `src/lib/webmap/mockServer.ts`.
+  pretend REST server: `src/lib/webmap/mockServer.ts`. The DevTools chapter's network lab sends real requests to
+  `/api/lab/*` (`api/_core/lab.py`), stateless, with a random `X-Lab-Code` header students find in the real Network tab.
 - **Accounts**: `stu` and `test` by default (password = username; it only tells accounts apart). Progress is stored
   in the database, so it follows the student to another computer. To add accounts, set
   `SEED_ACCOUNTS=stu,test,newname` in Vercel and redeploy; they are created automatically (password = username).

@@ -784,3 +784,6 @@ div.code-panel > .code-top .editor-wrap { min-height: 220px; }
 .ms-bar i { padding: 36px 0 0 4px; white-space: nowrap; line-height: 0; }
 .ms-table { border-collapse: collapse; font-size: 14px; }
 .ms-table th, .ms-table td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; }
+.wm-lab-step { border-top: 2px solid var(--border); padding-top: 10px; margin-top: 14px; }
+.wm-lab-step:first-of-type { border-top: 0; }
+.wm-lab-step h5 { font-size: 16px; margin: 0 0 4px; }
