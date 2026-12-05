@@ -21,7 +21,7 @@ from pathlib import Path
 # Vercel runs this file as a standalone Python function; make the sibling _core package importable.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _core import accounts, issued, live, notes, usage  # noqa: E402
+from _core import accounts, issued, lab, live, notes, usage  # noqa: E402
 from _core.config import settings  # noqa: E402
 from _core.prompts import DEBUG_INSTRUCTIONS, MENTOR_BASE, number_lines  # noqa: E402
 
@@ -32,6 +32,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
 )
+app.include_router(lab.router)  # Web Map DevTools lab: /api/lab/*
 usage.init(settings.database_url, settings.db_path)
 accounts.init(os.getenv("AUTH_SECRET") or settings.admin_password or settings.database_url or "local-dev",
               [a.strip().lower() for a in os.getenv("SEED_ACCOUNTS", "stu,test").split(",") if a.strip()])

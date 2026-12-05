@@ -184,6 +184,19 @@ def test_live():
     assert t["clientId"] == "stu" and cap == {"live-lobby": ["presence"], "live:stu": ["publish", "subscribe", "presence"]}, t
     print("LIVE OK")
 
+def test_lab():
+    r = client.get("/api/lab/shifts")
+    assert r.status_code == 200 and len(r.json()) == 3 and r.headers["x-lab-code"], r.text
+    assert client.get("/api/lab/shifts/99").status_code == 404
+    r = client.post("/api/lab/shifts/3/signups", json={"volunteer": "Amy"})
+    assert r.status_code == 201 and r.headers["location"] == f"/api/lab/signups/{r.json()['id']}", r.text
+    assert client.post("/api/lab/shifts/3/signups", json={"volunteer": ""}).status_code == 400
+    assert client.post("/api/lab/shifts/3/signups", content=b"{oops", headers={"Content-Type": "application/json"}).status_code == 400
+    assert client.delete("/api/lab/signups/123").status_code == 204
+    r = client.get("/api/lab/old-shifts", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/api/lab/shifts"
+
+
 if __name__ == "__main__":
     test_all()
     test_accounts()
@@ -191,3 +204,4 @@ if __name__ == "__main__":
     test_notes()
     test_live()
     test_issued()
+    test_lab()

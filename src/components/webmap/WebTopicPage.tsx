@@ -14,6 +14,7 @@ import { HttpAnatomy } from "./widgets/HttpAnatomy";
 import { HttpPlayground } from "./widgets/HttpPlayground";
 import { InjectionDemo } from "./widgets/InjectionDemo";
 import { JsonJava } from "./widgets/JsonJava";
+import { NetworkLab } from "./widgets/NetworkLab";
 import { NetworkPanel } from "./widgets/NetworkPanel";
 import { OrmViewer } from "./widgets/OrmViewer";
 import { RestDesigner } from "./widgets/RestDesigner";
@@ -22,7 +23,7 @@ import { SqlPlayground } from "./widgets/SqlPlayground";
 function Widget({ id, config }: { id: WebWidgetId; config?: string }) {
   switch (id) {
     case "http-playground": return <HttpPlayground />;
-    case "http-anatomy": return <HttpAnatomy />;
+    case "http-anatomy": return <HttpAnatomy only={config === "request" || config === "response" ? config : undefined} />;
     case "rest-designer": return <RestDesigner />;
     case "html-playground": return <HtmlPlayground />;
     case "json-java": return <JsonJava />;
@@ -30,6 +31,7 @@ function Widget({ id, config }: { id: WebWidgetId; config?: string }) {
     case "dns-lookup": return <DnsLookup />;
     case "auth-demo": return <AuthDemo />;
     case "network-panel": return <NetworkPanel />;
+    case "network-lab": return <NetworkLab />;
     case "sql-playground": return <SqlPlayground set={config ?? "select"} />;
     case "injection-demo": return <InjectionDemo />;
     case "orm-viewer": return <OrmViewer />;
