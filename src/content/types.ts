@@ -132,7 +132,7 @@ export type KnowledgeSection =
   | { type: "markdown"; md: string }
   | { type: "callout"; tone: "info" | "warn"; md: string }
   | { type: "trace"; trace: Trace; caption?: string }
-  /** Idea-level merge sort pictures: split/merge, and the extra array in RAM. */
+  /** Idea-level merge sort pictures: split/merge, and cache locality. */
   | { type: "merge-idea" }
   | { type: "merge-ram" }
   | { type: "merge-time" }

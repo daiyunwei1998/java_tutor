@@ -771,19 +771,29 @@ div.code-panel > .code-top .editor-wrap { min-height: 220px; }
 .ms-cell { width: 34px; height: 34px; display: grid; place-items: center; font-family: var(--mono); font-size: 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
 .ms-cell.front { border: 2px solid var(--hl); background: var(--hl-soft); font-weight: 700; }
 .ms-cell.used { opacity: 0.3; }
-.ms-ram { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 6px 2px; }
-.ms-slot { display: flex; flex-direction: column; align-items: center; }
-.ms-addr { font-family: var(--mono); font-size: 10px; color: var(--muted); }
-.ms-cell.arr, .ms-key.arr, .ms-bar .arr { background: var(--accent-soft); border-color: var(--accent); }
-.ms-cell.tmp, .ms-key.tmp, .ms-bar .tmp { background: var(--hl-soft); border-color: var(--hl); }
-.ms-cell.free, .ms-key.free { border-style: dashed; background: transparent; }
-.ms-key { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--border); border-radius: 3px; vertical-align: -1px; }
-.ms-bar { position: relative; display: flex; height: 28px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); margin-bottom: 18px; }
-.ms-bar span { height: 100%; border: 1px solid; box-sizing: border-box; }
-.ms-bar i { position: absolute; top: -3px; bottom: -3px; border-left: 2px solid var(--bad); font-style: normal; font-size: 11px; color: var(--bad); }
-.ms-bar i { padding: 36px 0 0 4px; white-space: nowrap; line-height: 0; }
 .ms-table { border-collapse: collapse; font-size: 14px; }
 .ms-table th, .ms-table td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; }
 .wm-lab-step { border-top: 2px solid var(--border); padding-top: 10px; margin-top: 14px; }
 .wm-lab-step:first-of-type { border-top: 0; }
 .wm-lab-step h5 { font-size: 16px; margin: 0 0 4px; }
+
+.ms-svg { width: 100%; height: auto; }
+.ms-svg text { font-family: var(--mono); font-size: 14px; fill: var(--text); }
+.ms-svg text.dim { fill: var(--muted); }
+.ms-svg text.tiny { font-size: 11px; }
+.ms-svg .slot { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+.ms-svg .slot.elements { fill: var(--accent-soft); stroke: var(--accent); }
+.ms-svg .slot.temp { fill: var(--hl-soft); stroke: var(--hl); }
+.ms-svg .slot.empty { fill: transparent; stroke-dasharray: 4 3; }
+.ms-svg .slot.hit { stroke: var(--ok); stroke-width: 3.5; }
+.ms-svg .slot.miss, .ms-svg .slot.loaded { stroke: var(--bad); stroke-width: 3.5; }
+.ms-svg text.tag-hit { fill: var(--ok); font-size: 11px; font-weight: 700; }
+.ms-svg text.tag-miss { fill: var(--bad); font-size: 11px; font-weight: 700; }
+.ms-svg .move { stroke: var(--text); stroke-width: 2.5; }
+.ms-svg .move-head { fill: var(--text); }
+.ms-svg .load { stroke: var(--bad); stroke-width: 2; stroke-dasharray: 6 4; }
+.ms-svg .load-head { fill: var(--bad); }
+.ms-fly circle { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
+.ms-fly { animation: ms-fly 0.8s ease-in-out forwards; }
+@keyframes ms-fly { from { transform: translate(0, 0); } to { transform: translate(var(--dx), var(--dy)); } }
+@media (prefers-reduced-motion: reduce) { .ms-fly { animation-duration: 0.01s; } }
