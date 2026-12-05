@@ -178,6 +178,66 @@ const ROW_Y: Record<Arr, number> = { elements: 168, temp: 288 };
 const slotX = (i: number) => 96 + i * 83;
 const CACHE_Y = 32;
 
+/** The same step as the algorithm sees it: two sorted halves, the front pointers, and the result. */
+function DataView({ run, step }: { run: CacheStep[]; step: number }) {
+  const n = DATA.length;
+  const half = n / 2;
+  const merged = Math.min(step, n); // values written into temp so far
+  const copied = Math.max(0, step - n); // values copied back so far
+  const fromLeft = run.slice(1, merged + 1).filter((r) => r.move!.fi < half).length;
+  const i = fromLeft;
+  const j = half + merged - fromLeft;
+  const merging = step <= n;
+
+  // what this step's move did, in algorithm terms
+  const m = step > 0 && merging ? run[step].move! : null;
+  const before = m ? { i: m.fi < half ? i - 1 : i, j: m.fi < half ? j : j - 1 } : null;
+  const why = !m
+    ? merging
+      ? "Both halves are already sorted. Only their front values ever need comparing."
+      : "The merge is finished. Now temp is copied back into elements, index by index."
+    : before!.i >= half
+      ? `The left half is used up, so take ${m.value} from the right.`
+      : before!.j >= n
+        ? `The right half is used up, so take ${m.value} from the left.`
+        : `Compare ${HALVES[before!.i]} (left front) with ${HALVES[before!.j]} (right front): ${m.value} is smaller, so it goes to temp[${m.ti}].`;
+
+  const row = (label: string, values: (number | "")[], from: number, tone: (index: number) => string, pointer: string, at: number) => (
+    <div className="ms-part">
+      <span className="small muted">{label}</span>
+      <span className="ms-group">
+        {values.map((v, k) => (
+          <span key={k} className="ms-col">
+            <span className={`ms-cell ${tone(from + k)}`}>{v}</span>
+            <span className="ms-ptr">{from + k === at ? `▲ ${pointer}` : ""}</span>
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+
+  return (
+    <div className="ms-view">
+      <strong className="small">1. The data structure: what the algorithm does</strong>
+      {merging ? (
+        <>
+          <div className="ms-groups">
+            {row("left half: elements[0..3]", HALVES.slice(0, half), 0, (x) => (x < i ? "used" : x === i ? "front" : ""), "i", i)}
+            {row("right half: elements[4..7]", HALVES.slice(half), half, (x) => (x < j ? "used" : x === j ? "front" : ""), "j", j)}
+          </div>
+          {row("temp (merged result)", SORTED.map((v, k) => (k < merged ? v : "")), 0, (x) => (x === merged - 1 ? "front" : ""), "k", merged)}
+        </>
+      ) : (
+        <>
+          {row("temp", SORTED, 0, (x) => (x < copied ? "used" : ""), "next", copied)}
+          {row("elements", SORTED.map((v, k) => (k < copied ? v : "")), 0, (x) => (x === copied - 1 ? "front" : ""), "just copied", copied - 1)}
+        </>
+      )}
+      <p className="ms-note" aria-live="polite">{why}</p>
+    </div>
+  );
+}
+
 export function MergeRam() {
   const [pick, setPick] = useState(0);
   const [step, setStep] = useState(0);
@@ -213,7 +273,7 @@ export function MergeRam() {
 
   return (
     <div className="card ms-card">
-      <strong>🧠 RAM and cache: merge sort keeps moving data between two arrays</strong>
+      <strong>🧠 RAM and cache: the last merge, seen two ways</strong>
       <div className="row">
         <span className="small muted">Cache size:</span>
         {CACHES.map((c, i) => (
@@ -224,6 +284,11 @@ export function MergeRam() {
         <Steps step={step} last={last} set={go} />
         <button className="btn small" onClick={() => { if (step >= last) setStep(0); setPlaying(!playing); }}>{playing ? "⏸ Pause" : "⏵ Play"}</button>
       </div>
+      <DataView run={run} step={step} />
+      <strong className="small">2. The same step in memory: where the bytes travel</strong>
+      <p className="small muted">
+        In this picture each pair of boxes is one <b>cache line</b> (2 ints loaded together). The pairs are <b>not</b> subarrays being merged.
+      </p>
       <p className="ms-note" aria-live="polite">{note}</p>
       <svg className="ms-svg" viewBox="0 0 760 350" role="img" aria-label={note}>
         <defs>
@@ -234,6 +299,18 @@ export function MergeRam() {
         <text x="8" y={ROW_Y.elements - 28} className="dim">RAM</text>
         <text x="8" y={ROW_Y.elements + 26}>elements</text>
         <text x="8" y={ROW_Y.temp + 26}>temp</text>
+        {step <= DATA.length &&
+          [{ from: 0, label: "left half" }, { from: 4, label: "right half" }].map(({ from, label }) => {
+            const x1 = cellX(from);
+            const x2 = cellX(from + 3) + CELL;
+            const y = ROW_Y.elements - 8;
+            return (
+              <g key={label}>
+                <path className="half" d={`M${x1} ${y + 5}V${y}H${x2}V${y + 5}`} />
+                <text x={(x1 + x2) / 2} y={y - 6} textAnchor="middle" className="dim tiny">{label}</text>
+              </g>
+            );
+          })}
 
         {s.cache.map((id, i) => {
           const [arr, n] = id.split(":");
