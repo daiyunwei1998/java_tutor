@@ -116,12 +116,21 @@ function StudentSync({ sprintId, ticketId, title }: { sprintId: string; ticketId
     if (live) live.emit("hl", { op: "clear" });
   }, [live, key]);
 
+  // The banner shrinks to a small pill after a few seconds, so it does not sit on top of the lesson text.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    setCompact(false);
+    if (!peer) return;
+    const t = setTimeout(() => setCompact(true), 6000);
+    return () => clearTimeout(t);
+  }, [peer]);
+
   if (!live) return null;
   return (
     <>
       <LiveLayer peerLabel="Teacher" />
       {peer && (
-        <div className="live-banner student" role="status">
+        <div className={`live-banner student${compact ? " compact" : ""}`} role="status">
           <span className="live-dot" aria-hidden /> <strong>Your teacher is connected.</strong>
           <span className="live-banner-sub">They can see your screen, point, highlight and edit your code.</span>
           <button className="btn small ghost" onClick={() => sendHighlight(live, { op: "clear" })}>Clear highlights</button>

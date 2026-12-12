@@ -61,7 +61,11 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
   }, [gameFull]);
   // The game lives in one DOM node that is moved between layouts, so its world survives step changes.
   const [gameNode, setGameNode] = useState<HTMLElement | null>(null);
-  useEffect(() => setGameNode(Object.assign(document.createElement("div"), { className: "game-pane" })), []);
+  useEffect(() => {
+    const node = Object.assign(document.createElement("div"), { className: "game-pane" });
+    node.dataset.liveScope = "game";
+    setGameNode(node);
+  }, []);
   useLiveSync("result", result, setResult);
   useLiveSync("previewSignal", previewSignal, setPreviewSignal);
   useLiveSync("layout", layout.id, (id) => applyLayout(id));
@@ -158,7 +162,7 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
   );
 
   const learn = (
-    <div className="pane-pad">
+    <div className="pane-pad" data-live-scope="lesson">
       {briefing}
       {lessonBlocks(ticket.blocks)}
       {tasksBox()}
@@ -168,7 +172,7 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
   const cur = steps ? steps[Math.min(step, steps.length - 1)] : null;
   const isLast = !!steps && step >= steps.length - 1;
   const stepLesson = cur && (
-    <div className="pane-pad step-lesson">
+    <div className="pane-pad step-lesson" data-live-scope="lesson">
       {step === 0 && briefing}
       <h2 className="step-title"><span className="muted">Step {step + 1}.</span> {cur.title}</h2>
       {lessonBlocks(cur.blocks, isLast)}
@@ -277,14 +281,16 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
 
   return (
     <div className="ws" data-live-root>
-      <div className="ws-head">
+      <div className="ws-head" data-live-scope="head">
         {!remote ? (
           <Link href={`/sprints/${sprint.id}`} className="small">← Sprint {sprint.number} board</Link>
         ) : remote.links ? (
           <Link href={remote.links.board} className="small">← {remote.links.boardLabel}</Link>
-        ) : null}
+        ) : <span hidden />}
         <span className="ticket-id">{ticket.id}</span>
-        {store && !remote && <StarButton ticketKey={key} starred={!!st.starred} label={ticket.id} />}
+        {/* Placeholders keep the header's element order the same on the teacher's and the student's screen
+            (the live pointer is placed by element position). */}
+        {store && !remote ? <StarButton ticketKey={key} starred={!!st.starred} label={ticket.id} /> : <span hidden />}
         <strong style={{ flex: 1, minWidth: 200 }}>{ticket.title}</strong>
         <span className={`pill ${st.status}`}>{STATUS_LABEL[st.status]}</span>
         <span className="small muted">{ticket.xp} XP</span>
