@@ -7,7 +7,7 @@ export const sprintRecursion: Sprint = {
   number: 3,
   topic: "Recursion",
   unit: "Runestone CSJava Unit 11",
-  status: "current",
+  status: "done",
   project: {
     name: "Recursion review",
     company: "",
