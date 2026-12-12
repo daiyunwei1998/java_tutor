@@ -238,7 +238,7 @@ export function CodePanel({
   const total = result?.tests?.length ?? 0;
 
   const editorPart = (
-    <div className="code-top">
+    <div className="code-top" data-live-scope="code">
       <div className="file-tabs" role="tablist" aria-label="Files">
         {task.files.map((f) => (
           <button key={f.path} role="tab" aria-selected={f.path === active} className="file-tab" onClick={() => setActive(f.path)}>
@@ -342,7 +342,7 @@ export function CodePanel({
   );
 
   const outputPart = outTab === "debug" && showDebugTab ? (
-      <div className="output debug-output">
+      <div className="output debug-output" data-live-scope="debug">
         {outputTabs}
         {debugging || !dbg ? (
           <p className="muted small">⏳ Running your program and recording every step{runner.s === "loading" ? " (loading Java first)" : ""}…</p>
@@ -368,7 +368,7 @@ export function CodePanel({
         {renderViz(previewViz, ticket, files)}
       </div>
   ) : (
-      <div className="output" aria-live="polite" data-live-scroll="output">
+      <div className="output" aria-live="polite" data-live-scroll="output" data-live-scope="output">
         {outputTabs}
         {runner.s === "error" && <div className="console err">{runner.err}</div>}
         {!result && !ai.text && !ai.error && (

@@ -484,10 +484,22 @@ div.code-panel > .code-top .editor-wrap { min-height: 220px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .live-layer .live-hl { mix-blend-mode: screen; } }
 .live-layer .live-ping { position: absolute; left: 0; top: 0; border-radius: 50%; border: 2px solid var(--live-color); animation: live-ping 0.7s ease-out forwards; }
 @keyframes live-ping { from { opacity: 1; scale: 0.4; } to { opacity: 0; scale: 1.4; } }
-.live-cursor { position: absolute; left: 0; top: 0; transition: transform 60ms linear; will-change: transform; }
-.live-cursor span { position: absolute; left: 14px; top: 18px; background: var(--live-color); color: #fff; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.live-cursor { position: absolute; left: 0; top: 0; transition: transform 60ms linear, opacity 0.5s ease; will-change: transform; }
+.live-cursor span { position: absolute; left: 14px; top: 18px; background: var(--live-color); color: #fff; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; transition: opacity 0.3s ease; }
+/* A pointer that stopped moving fades (label first), so it never covers what the other person is reading. */
+.live-cursor.label-idle span { opacity: 0; }
+.live-cursor.idle { opacity: 0; }
+/* Pointing at something scrolled out of view on this screen: a small tag on the pane's edge. */
+.live-cursor[data-edge="up"] svg, .live-cursor[data-edge="down"] svg { display: none; }
+.live-cursor[data-edge="up"] span, .live-cursor[data-edge="down"] span { left: -20px; top: 0; opacity: 0.85; }
+.live-cursor[data-edge="down"] span { top: -20px; }
 .live-banner { position: fixed; bottom: 14px; left: 14px; z-index: 80; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 999px; background: var(--surface); border: 2px solid #e8590c; box-shadow: var(--shadow); font-size: 14px; max-width: calc(100vw - 32px); flex-wrap: wrap; }
 .live-banner.teacher { border-color: #1c7ed6; }
+/* Student side: after a few seconds only the dot and the first words stay; hovering shows the rest again. */
+.live-banner.student.compact { padding: 4px 12px; gap: 6px; font-size: 13px; opacity: 0.85; }
+.live-banner.student.compact > :not(.live-dot):not(strong) { display: none; }
+.live-banner.student.compact:hover { padding: 6px 8px 6px 14px; font-size: 14px; opacity: 1; }
+.live-banner.student.compact:hover > :not(.live-dot):not(strong) { display: revert; }
 .live-banner-sub { color: var(--muted); font-size: 13px; }
 .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #2f9e44; box-shadow: 0 0 0 3px rgba(47, 158, 68, 0.25); animation: live-pulse 1.6s ease-in-out infinite; }
 .live-dot.off { background: var(--muted); box-shadow: none; animation: none; }
@@ -526,6 +538,8 @@ div.code-panel > .code-top .editor-wrap { min-height: 220px; }
 .debug-out { margin: 0 12px 12px; max-height: 180px; overflow: auto; }
 .live-caret { position: absolute; left: 0; top: 0; width: 2px; background: var(--live-color); animation: live-caret-blink 1.1s steps(1) infinite; }
 .live-caret span { position: absolute; left: 0; top: -15px; background: var(--live-color); color: #fff; font-size: 10px; font-weight: 600; line-height: 14px; padding: 0 5px; border-radius: 3px 3px 3px 0; white-space: nowrap; }
+.live-caret span { transition: opacity 0.3s ease; }
+.live-caret.idle span { opacity: 0; }
 @keyframes live-caret-blink { 50% { opacity: 0.35; } }
 
 /* admin top bar: one menu for every /admin page */
