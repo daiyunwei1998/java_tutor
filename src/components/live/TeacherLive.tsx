@@ -11,6 +11,8 @@ import { LiveProvider, LiveSession, RemoteTicketProvider } from "./LiveContext";
 import { LiveLayer, sendHighlight } from "./LiveLayer";
 import type { Patch, Snapshot } from "./StudentLive";
 
+const HL_KEY = "jt.live.highlighter";
+
 type Mirror = { sprintId: string; ticketId: string; title: string; key: string; st: TicketState };
 
 /**
@@ -23,7 +25,15 @@ export function TeacherLive({ username }: { username: string }) {
   const [session, setSession] = useState<LiveSession | null>(null);
   const [peer, setPeer] = useState(false);
   const [mirror, setMirror] = useState<Mirror | null>(null);
-  const [highlighter, setHighlighter] = useState(true);
+  // The teacher's highlighter choice is remembered on this computer.
+  const [highlighter, setHighlighterState] = useState(true);
+  useEffect(() => {
+    if (localStorage.getItem(HL_KEY) === "off") setHighlighterState(false);
+  }, []);
+  const setHighlighter = (on: boolean) => {
+    setHighlighterState(on);
+    localStorage.setItem(HL_KEY, on ? "on" : "off");
+  };
   const seq = useRef(0);
   const pending = useRef<{ key: string; patch: Partial<TicketState> } | null>(null);
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -104,9 +114,14 @@ export function TeacherLive({ username }: { username: string }) {
         <span className={`live-dot${peer ? "" : " off"}`} aria-hidden />
         <strong>{peer ? `Live with ${username}` : `Waiting for ${username}…`}</strong>
         {mirror && <span className="live-banner-sub">{mirror.ticketId} · {mirror.title}</span>}
-        <label className="small row" style={{ gap: 4 }} title="Drag over lesson text to highlight it on the student's screen">
-          <input type="checkbox" checked={highlighter} onChange={(e) => setHighlighter(e.target.checked)} /> 🖍 Highlighter
-        </label>
+        <button
+          className={`btn small${highlighter ? " primary" : " ghost"}`}
+          aria-pressed={highlighter}
+          onClick={() => setHighlighter(!highlighter)}
+          title={highlighter ? "On: dragging over text marks it on the student's screen. Click to turn off (then you can select and copy text normally)." : "Off: selecting text does not mark it. Click to turn on."}
+        >
+          🖍 Highlighter: {highlighter ? "on" : "off"}
+        </button>
         {session && <button className="btn small ghost" onClick={() => sendHighlight(session, { op: "clear" })}>Clear highlights</button>}
         <Link className="btn small" href="/admin/live">Leave</Link>
       </div>
