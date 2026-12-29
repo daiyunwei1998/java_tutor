@@ -45,9 +45,10 @@ export type LessonBlock =
       /**
        * "Change one line, what happens?": `from` in the reference solution's `file` becomes `to`, then `run` (the body
        * of a main method) is executed. `expect` is the exact output, "compile", or an exception name.
-       * tools/verify-content.mjs really makes the change and checks it.
+       * tools/verify-content.mjs really makes the change and checks it. The code shown around the change and the
+       * variable values come from tools/gen-twists.mjs, which runs the original; run it again after an edit.
        */
-      twist?: { file: string; from: string; to: string; run: string; expect: string };
+      twist?: { file: string; from: string; to: string; run: string; expect: string; /** Other methods to show, "File.java:method". */ also?: string[] };
       options: string[];
       answer: number;
       explain: string;

@@ -941,7 +941,24 @@ div.code-panel > .code-top .editor-wrap { min-height: 220px; }
 .cheat-review { display: grid; gap: 12px; }
 .cheat-row { border: 1px solid var(--border); border-left: 5px solid var(--hl); border-radius: 10px; padding: 12px 16px; background: var(--surface); }
 
-.twist { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: baseline; margin: 10px 0; }
-.twist pre { margin: 0; padding: 8px 12px; border-radius: 8px; font-family: var(--mono); font-size: 14px; line-height: 1.6; background: var(--code-bg); border: 1px solid var(--border); overflow-x: auto; }
-.twist pre.to { background: var(--hl-soft); border-color: var(--hl); font-weight: 600; }
+.twist { margin: 10px 0; }
+.twist-call { display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+.twist-call span, .twist-out span { font-size: 13px; color: var(--muted); flex: none; }
+.twist-call code { white-space: pre-wrap; font-size: 14px; }
+.twist-file { font-family: var(--mono); font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+.twist-code { margin: 0; padding: 8px 0; border-radius: 8px; font-family: var(--mono); font-size: 14px; line-height: 1.6; background: var(--code-bg); border: 1px solid var(--border); overflow-x: auto; }
+.twist-code > div { display: flex; width: max-content; min-width: 100%; padding-right: 12px; }
+.twist-code > .lab { line-height: 2.3; }
+.twist-code .gut { flex: none; width: 24px; text-align: center; user-select: none; }
+.twist-code .del { background: var(--bad-soft); }
+.twist-code .add { background: var(--ok-soft); }
+.twist-code .ret { color: var(--accent); border-bottom: 2px solid var(--accent); }
+.twist-code .tw-var { cursor: help; }
+.twist-code .tw-var:hover { background: var(--hl-soft); }
+.twist-code rt { font-size: 11px; font-weight: 700; line-height: 1.2; color: var(--accent); padding: 0 3px; user-select: none; }
+.twist-tip { position: fixed; z-index: 60; max-width: 310px; padding: 6px 10px; border-radius: 6px; background: var(--text); color: var(--bg); font-family: var(--mono); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
+.twist-out { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.twist-out pre { margin: 2px 0 0; padding: 8px 12px; border-radius: 8px; font-family: var(--mono); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ok-soft); }
+.twist-out .bad pre { background: var(--bad-soft); }
+@media (max-width: 600px) { .twist-out { grid-template-columns: 1fr; } }
 .step-read-inner:has(.trace) { max-width: 1060px; }

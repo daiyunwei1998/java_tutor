@@ -19,13 +19,13 @@ const turn = (id: string, options: string[], answer: number) => {
 const pick = (id: string, question: string, options: string[], answer: number, explain: string, code?: string, marks?: number[]): LessonBlock =>
   ({ type: "predict", id, question, ...turn(id, options, answer), explain, code, marks });
 /** Change one line of the reference solution; checked by tools/verify-content.mjs. */
-const twist = (id: string, where: string, change: [file: string, from: string, to: string], run: string, expect: string, options: string[], answer: number, explain: string): LessonBlock =>
-  ({ type: "predict", id, question: `${where}改成這樣，會怎樣？`, ...turn(id, options, answer), explain, twist: { file: change[0], from: change[1], to: change[2], run, expect } });
+const twist = (id: string, where: string, change: [file: string, from: string, to: string, ...also: string[]], run: string, expect: string, options: string[], answer: number, explain: string): LessonBlock =>
+  ({ type: "predict", id, question: where.endsWith("，") ? `${where}會怎樣？` : `${where}改成這樣，會怎樣？`, ...turn(id, options, answer), explain, twist: { file: change[0], from: change[1], to: change[2], also: change.slice(3), run, expect } });
 const choose = (a: string, opts: string[]): FillCell => ({ a, opts });
 const file = (path: string, content: string, readOnly = false): SourceFile => ({ path, content: content.replace(/^\n/, ""), ...(readOnly ? { readOnly } : {}) });
 
 const TYPES = ["int", "double", "String", "boolean", "void", "不能編譯"];
-const TWIST_INTRO = "一次只改一行。**先猜，再選，說得出為什麼才算會。** 想驗證就真的改你的程式，按 **▶ Run main**，看完改回來。";
+const TWIST_INTRO = "一次只改一行。**先猜，再選，說得出為什麼才算會。** 選完按 **▶ 執行**，直接看兩邊的結果。\n\n變數上面的小字是**跑到那一行時的值**；其他地方，滑過去就會顯示。";
 
 type Spec = Pick<Ticket, "title" | "briefing" | "blocks"> & {
   goal: string; techniques: string[]; main: string; test: string; files: SourceFile[]; labels: Record<string, string>; hints: string[]; visualizations?: Ticket["visualizations"];
@@ -151,7 +151,7 @@ public class TextLabTest {
     md("寫 `trips`、`fixName`、`plan`。註解說了要什麼，**沒說怎麼寫**。寫完一個就按 **✓ Run tests**。"),
     step("先寫：迴圈", "code"),
     md("寫 `countdown`、`triangle`、`shrink`、`replaceAll`。\n\n動手前先回答：**知道要跑幾次嗎？** 知道用 `for`，只知道何時停用 `while`。"),
-    step("改一行", "code"),
+    step("改一行", "read"),
     md(TWIST_INTRO),
     twist("sp1-cast-late", "`trips` ", ["TextLab.java", "(double) miles / mpg * gas", "(double) (miles / mpg) * gas"], "System.out.println(TextLab.trips(300, 36, 2.5, 100));", "5",
       ["一樣是 4", "變成 5", "不能編譯"], 1, "括號裡先做 int 除法：300 / 36 變成 8，小數已經丟了，之後再轉也回不來。油錢算少，趟數就多了。"),
@@ -256,9 +256,29 @@ public class ScoreBoard {
         return 0;
     }
 
-    public String getName() { return name; }
-    public int getCount() { return count; }
-    public static int getMade() { return made; }
+    // ----- getter：欄位是 private，外面只能透過這裡「看」 -----
+    public String getName() {
+        return "";
+    }
+
+    public int getCount() {
+        return -1;
+    }
+
+    /** 全部一共做了幾個計分板。 */
+    public static int getMade() {
+        return -1;
+    }
+
+    // ----- setter：外面想「改」，要先通過檢查 -----
+    /** 換名字。name 是 null 或空字串就不改。 */
+    public void setName(String name) {
+    }
+
+    /** 把第 i 個分數改成 score。位置真的有分數、而且 score 是 0 到 100 才改。有改回傳 true。 */
+    public boolean setScore(int i, int score) {
+        return false;
+    }
 
     /** 例如 "Amy: 86" */
     public String toString() {
@@ -305,6 +325,24 @@ public class ScoreBoardTest {
         Check.equal(1, b.getCount(), "getCount() after one add");
         Check.equal(before + 1, ScoreBoard.getMade(), "getMade() after one more board");
     }
+    static void testSetName() {
+        ScoreBoard b = new ScoreBoard("Amy", 2);
+        b.setName("Bo");
+        Check.equal("Bo", b.getName(), "getName() after setName(\"Bo\")");
+        b.setName("");
+        Check.equal("Bo", b.getName(), "getName() after setName(\"\")");
+        b.setName(null);
+        Check.equal("Bo", b.getName(), "getName() after setName(null)");
+    }
+    static void testSetScore() {
+        ScoreBoard b = board(90, 85, 84);
+        Check.equal(true, b.setScore(1, 100), "setScore(1, 100)");
+        Check.equal("90 100 84 ", b.list(0, 1), "scores after setScore(1, 100)");
+        Check.equal(false, b.setScore(3, 50), "setScore(3, 50): there is space but no score there");
+        Check.equal(false, b.setScore(-1, 50), "setScore(-1, 50)");
+        Check.equal(false, b.setScore(0, 101), "setScore(0, 101)");
+        Check.equal("90 100 84 ", b.list(0, 1), "scores after three refused changes");
+    }
     static void testAdd() {
         ScoreBoard b = board(90, 85, 84, 70, 60);
         Check.equal(5, b.getCount(), "getCount() after 5 adds into 2 spaces");
@@ -350,7 +388,7 @@ public class ScoreBoardTest {
 }
 `, true),
   ],
-  labels: { testConstructor: "constructor：名字、空位、made", testShortConstructor: "只給名字的 constructor", testAdd: "add：滿了會變大", testAverage: "average：有小數，不算空位", testRounded: "rounded", testSumAbove: "sumAbove", testList: "list：隔一個、倒著", testLowestIndex: "lowestIndex：回傳位置", testSort: "sort", testRandom: "randomScore：0 和 100 都要有", testToString: "toString" },
+  labels: { testConstructor: "constructor：名字、空位、made", testShortConstructor: "只給名字的 constructor", testSetName: "setName：空的不收", testSetScore: "setScore：先檢查再改", testAdd: "add：滿了會變大", testAverage: "average：有小數，不算空位", testRounded: "rounded", testSumAbove: "sumAbove", testList: "list：隔一個、倒著", testLowestIndex: "lowestIndex：回傳位置", testSort: "sort", testRandom: "randomScore：0 和 100 都要有", testToString: "toString" },
   hints: [
     "constructor：三個欄位各要存什麼？`scores` 要存一個「新的陣列」。",
     "一個 constructor 叫另一個來做事，用 `this(...)`。",
@@ -365,37 +403,41 @@ public class ScoreBoardTest {
   ],
   blocks: [
     step("先寫：做得出物件", "code"),
-    md("寫兩個 constructor、`add`、`toString`（`toString` 會用到 `rounded`，可以先不管）。\n\n動手前先指出來：**哪些是欄位？哪些是參數？** 欄位跟著物件活著，參數在方法結束就不見。"),
+    md("寫兩個 constructor、三個 getter、`add`、`toString`（`toString` 會用到 `rounded`，可以先不管）。\n\n動手前先指出來：**哪些是欄位？哪些是參數？** 欄位跟著物件活著，參數在方法結束就不見。"),
     step("圖解：new", "read"),
     md("寫得出來也看一遍（圖裡把 `ScoreBoard` 簡寫成 `Board`）。每按一次 Next，先說**哪個箭頭會變**。"),
     viz(0),
     md("下面這個只多寫了 `int[]` 三個字："),
     viz(1),
     step("先寫：算", "code"),
-    md("寫 `average`、`rounded`、`sumAbove`、`list`。\n\n注意：陣列可能有空位。該跑到 `scores.length` 還是 `count`？"),
+    md("寫 `average`、`rounded`、`sumAbove`、`list`，再寫兩個 setter：`setName`、`setScore`。\n\n欄位是 `private`，外面不能直接寫 `amy.name = null`。**setter 就是門口的檢查。**\n\n注意：陣列可能有空位。該跑到 `scores.length` 還是 `count`？"),
     step("先寫：找和排", "code"),
     md("寫 `lowestIndex`、`sort`、`randomScore`。`sort` 只要 5 行左右，因為難的部分 `lowestIndex` 做完了。"),
-    step("改一行", "code"),
+    step("改一行", "read"),
     md(TWIST_INTRO),
-    twist("sp2-shadow", "constructor 裡", ["ScoreBoard.java", "        scores = new int[size];", "        int[] scores = new int[size];"], "new ScoreBoard(\"Amy\", 2).add(90);", "NullPointerException",
+    twist("sp2-shadow", "constructor 裡", ["ScoreBoard.java", "        scores = new int[size];", "        int[] scores = new int[size];", "ScoreBoard.java:add"], "new ScoreBoard(\"Amy\", 2).add(90);", "NullPointerException",
       ["一樣", "第一次 add 就 NullPointerException", "不能編譯"], 1, "多寫 `int[]` 就是宣告一個**新的區域變數**。`new` 出來的陣列給了它，constructor 結束就丟了。欄位 `scores` 還是 `null`。"),
-    twist("sp2-this", "constructor 裡", ["ScoreBoard.java", "        this.name = name;", "        name = name;"], "System.out.println(new ScoreBoard(\"Amy\", 2).getName());", "null",
+    twist("sp2-this", "constructor 裡", ["ScoreBoard.java", "int size) {\n        this.name = name;", "int size) {\n        name = name;", "ScoreBoard.java:getName"], "System.out.println(new ScoreBoard(\"Amy\", 2).getName());", "null",
       ["印出 Amy", "印出 null", "不能編譯"], 1, "同名時，`name` 指的是最近的那個，也就是參數。參數存給自己，欄位沒有動。"),
+    twist("sp2-getter", "`getName` ", ["ScoreBoard.java", "return name;", "System.out.println(name);"], "System.out.println(new ScoreBoard(\"Amy\", 2).getName());", "compile",
+      ["印出 `Amy`", "印出兩次 `Amy`", "不能編譯", "印出 `Amy`，再印 `null`"], 2, "簽名說要**交回**一個 `String`，方法裡卻沒有 `return`。`println` 只是給人看，呼叫的人什麼都沒拿到。getter 要用 `return`。"),
+    twist("sp2-setter", "`setScore` ", ["ScoreBoard.java", "i < 0 || i >= count", "i < 0 || i >= scores.length"], "ScoreBoard b = new ScoreBoard(\"Amy\", 4); b.add(80); System.out.println(b.setScore(3, 90) + \" \" + b.list(0, 1));", "true 80",
+      ["印出 `false 80`", "印出 `true 80`", "印出 `true 80 90`", "ArrayIndexOutOfBoundsException"], 1, "第 3 格**有空位但沒有分數**。檢查寫錯，setter 說「改好了」，可是 `list` 只看前 `count` 個，根本看不到。setter 的檢查要對著「真的有的資料」。"),
     twist("sp2-forget", "`add` 裡，把這行刪掉，", ["ScoreBoard.java", "            scores = bigger;\n", ""], "ScoreBoard b = new ScoreBoard(\"Amy\", 1); b.add(90); b.add(85);", "ArrayIndexOutOfBoundsException",
       ["一樣", "越界", "舊分數不見"], 1, "做好了大陣列，但欄位還是指向舊的小陣列。`bigger` 在大括號結束就消失了，所以第二個分數沒有地方放。"),
-    twist("sp2-scope", "`add` 裡", ["ScoreBoard.java", "            scores = bigger;\n        }", "        }\n        scores = bigger;"], "", "compile",
+    twist("sp2-scope", "`add` 裡", ["ScoreBoard.java", "            scores = bigger;\n        }", "        }\n        scores = bigger;"], "ScoreBoard b = new ScoreBoard(\"Amy\", 1); b.add(90); b.add(85); System.out.println(b.list(0, 1));", "compile",
       ["一樣", "每次都變大", "不能編譯"], 2, "`bigger` 宣告在 `if` 的大括號裡，出去就不存在。"),
-    twist("sp2-sum-scope", "`average` 裡，把 `sum` 搬進迴圈，", ["ScoreBoard.java", "            return 0;\n        }\n        int sum = 0;\n        for (int i = 0; i < count; i++) {", "            return 0;\n        }\n        for (int i = 0; i < count; i++) {\n            int sum = 0;"], "", "compile",
+    twist("sp2-sum-scope", "`average` 裡，把 `sum` 搬進迴圈，", ["ScoreBoard.java", "            return 0;\n        }\n        int sum = 0;\n        for (int i = 0; i < count; i++) {", "            return 0;\n        }\n        for (int i = 0; i < count; i++) {\n            int sum = 0;"], "ScoreBoard b = new ScoreBoard(\"Amy\", 1); b.add(90); b.add(85); System.out.println(b.average());", "compile",
       ["只算到最後一個分數", "不能編譯", "一樣"], 1, "`return` 那行在迴圈外面，看不到迴圈裡的 `sum`。"),
     twist("sp2-cast", "`average` ", ["ScoreBoard.java", "(double) sum / count", "sum / count"], "ScoreBoard b = new ScoreBoard(\"Amy\", 3); b.add(90); b.add(85); b.add(84); System.out.println(b.average());", "86.0",
       ["86.33…", "86.0", "不能編譯"], 1, "先做 int 除法得到 86，回傳時才變成 86.0。能編譯，但答案是錯的，這種最難發現。"),
     twist("sp2-length", "`average` 的除法", ["ScoreBoard.java", "        return (double) sum / count;", "        return (double) sum / scores.length;"], "ScoreBoard b = new ScoreBoard(\"Amy\", 4); b.add(80); b.add(80); System.out.println(b.average());", "40.0",
       ["80.0", "40.0", "越界"], 1, "`scores.length` 是**格子**數，`count` 才是放了幾個。兩個空位也被算進去了。"),
-    twist("sp2-min", "`lowestIndex` ", ["ScoreBoard.java", "        int low = from;", "        int low = 0;"], "ScoreBoard b = new ScoreBoard(\"Amy\", 3); b.add(1); b.add(3); b.add(2); b.sort(); System.out.println(b.list(0, 1));", "3 1 2",
+    twist("sp2-min", "`lowestIndex` ", ["ScoreBoard.java", "        int low = from;", "        int low = 0;", "ScoreBoard.java:sort"], "ScoreBoard b = new ScoreBoard(\"Amy\", 3); b.add(1); b.add(3); b.add(2); b.sort(); System.out.println(b.list(0, 1));", "3 1 2",
       ["一樣", "排錯了", "停不下來"], 1, "第 0 格已經排好了，卻一直被拿來當最低。應該從 `from` 開始比。"),
     twist("sp2-swap", "`sort` 裡", ["ScoreBoard.java", "            scores[low] = temp;", "            scores[low] = scores[i];"], "ScoreBoard b = new ScoreBoard(\"Amy\", 2); b.add(6); b.add(1); b.sort(); System.out.println(b.list(0, 1));", "1 1",
       ["1 6", "1 1", "6 1"], 1, "`scores[i]` 上一行已經被蓋掉了，舊的值只剩 `temp` 記得。"),
-    twist("sp2-static", "這個欄位", ["ScoreBoard.java", "    private int count;", "    private static int count;"], "ScoreBoard a = new ScoreBoard(\"A\", 5); ScoreBoard b = new ScoreBoard(\"B\", 5); a.add(9); a.add(9); b.add(1); System.out.println(a.getCount());", "3",
+    twist("sp2-static", "這個欄位", ["ScoreBoard.java", "    private int count;", "    private static int count;", "ScoreBoard.java:add"], "ScoreBoard a = new ScoreBoard(\"A\", 5); ScoreBoard b = new ScoreBoard(\"B\", 5); a.add(9); a.add(9); b.add(1); System.out.println(a.getCount());", "3",
       ["2", "3", "不能編譯"], 1, "`static` 是全部共用一份。`b` 加分數時，`a` 的 `count` 也跟著變。每個板子自己的東西不能用 `static`。"),
     pick("sp2-arr-obj", "標記的這行會怎樣？", ["加進第一個板子", "NullPointerException", "越界"], 1, "`new ScoreBoard[3]` 只做了 3 個**格子**，裡面 0 個板子，每格都是 `null`。要先 `all[0] = new ScoreBoard(\"Amy\", 2);`。", "ScoreBoard[] all = new ScoreBoard[3];\nall[0].add(90);", [2]),
     pick("sp2-alias", "印出多少？", ["1", "2"], 1, "沒有 `new`，所以只有一個板子，`a` 和 `b` 都指向它。", "ScoreBoard a = new ScoreBoard(\"Amy\", 2);\nScoreBoard b = a;\na.add(90);\nb.add(80);\nSystem.out.println(a.getCount());", [2, 5]),
@@ -553,7 +595,7 @@ public class ScoreListTest {
     viz(1),
     step("先寫：找、換、插", "code"),
     md("寫 `replace`、`insertSorted`、`backwards`。"),
-    step("改一行", "code"),
+    step("改一行", "read"),
     md(TWIST_INTRO),
     twist("sp3-no-new", "constructor 裡，把這行刪掉，", ["ScoreList.java", "    public ScoreList(int[] start) {\n        scores = new ArrayList<Integer>();\n", "    public ScoreList(int[] start) {\n"], "new ScoreList(new int[]{1});", "NullPointerException",
       ["一樣", "NullPointerException", "不能編譯"], 1, "欄位只是一個變數，裡面是 `null`，沒有清單可以 `add`。和上一題的陣列是同一件事。"),
@@ -567,7 +609,7 @@ public class ScoreListTest {
       ["一樣", "插到最後時越界", "停不下來"], 1, "`&&` 從左邊先看。先問 `i` 還在範圍裡，才可以 `get(i)`。"),
     twist("sp3-each", "`backwards` 裡", ["ScoreList.java", "            r.add(0, s);", "            r.add(s);"], "System.out.println(new ScoreList(new int[]{1, 2, 3}).backwards());", "[1, 2, 3]",
       ["[3, 2, 1]", "[1, 2, 3]", "[3, 3, 3]"], 1, "每次都放最前面才會反過來。放最後面，順序不變。"),
-    twist("sp3-int", "欄位", ["ScoreList.java", "    private ArrayList<Integer> scores;", "    private ArrayList<int> scores;"], "", "compile",
+    twist("sp3-int", "欄位", ["ScoreList.java", "    private ArrayList<Integer> scores;", "    private ArrayList<int> scores;", "ScoreList.java:ScoreList"], "System.out.println(new ScoreList(new int[]{70, 40}));", "compile",
       ["一樣", "不能編譯"], 1, "`<>` 裡只能放 class。`int` 要寫成 `Integer`。"),
     step("看 code：signature", "read"),
     {
@@ -707,7 +749,7 @@ public class SeatsTest {
     viz(1),
     step("先寫：一欄、一列、對角線", "code"),
     md("寫 `inColumn`、`fullestRow`、`rename`、`longestOnDiagonal`。"),
-    step("改一行", "code"),
+    step("改一行", "read"),
     md(TWIST_INTRO),
     twist("sp4-null", "`find` 裡", ["Seats.java", "                if (name.equals(seats[r][c])) {", "                if (seats[r][c].equals(name)) {"], "Seats s = new Seats(1, 2); System.out.println(s.find(\"Amy\"));", "NullPointerException",
       ["印出 none", "NullPointerException", "不能編譯"], 1, "空位是 `null`，不能叫 `null` 去做 `equals`。讓一定有值的 `name` 站在點的左邊。"),
@@ -717,7 +759,7 @@ public class SeatsTest {
       ["0", "1", "不能編譯"], 1, "沒有歸零，第 1 列就從 2 繼續數到 3，看起來比較多。變數宣告在哪裡，決定它什麼時候重新開始。"),
     twist("sp4-return", "`sit` 裡，", ["Seats.java", "                    return true;\n                }\n            }\n        }\n        return false;\n    }\n\n    public String find", "                    return true;\n                }\n                return false;\n            }\n        }\n        return false;\n    }\n\n    public String find"], "Seats s = new Seats(1, 2); System.out.println(s.sit(\"A\") + \" \" + s.sit(\"B\"));", "true false",
       ["true true", "true false", "不能編譯"], 1, "看第一格就下結論了。要全部看完，才能說「沒有空位」。"),
-    twist("sp4-each", "`fullestRow` 的內圈，", ["Seats.java", "            for (String s : seats[r]) {", "            for (String s : seats) {"], "", "compile",
+    twist("sp4-each", "`fullestRow` 的內圈，", ["Seats.java", "            for (String s : seats[r]) {", "            for (String s : seats) {"], "System.out.println(new Seats(new String[][]{{\"A\", null}, {\"B\", \"C\"}}).fullestRow());", "compile",
       ["一樣", "不能編譯"], 1, "`seats` 裡面裝的是一列一列，也就是 `String[]`，不是 `String`。"),
     step("看 code：型別", "read"),
     {
@@ -941,19 +983,19 @@ public class BestOfTest {
     viz(0),
     step("先寫：一起比賽", "code"),
     md("寫 `ScoreBoard` 的 `equals`、`compareTo`，再寫 `Contest` 的 `winner`、`countBestOf`。\n\n`instanceof` 讀成「**是不是這一種？**」就好，會用在 `countBestOf`。"),
-    step("改一行", "code"),
+    step("改一行", "read"),
     md(TWIST_INTRO),
-    twist("sp5-no-super", "constructor 裡，把這行刪掉，", ["BestOf.java", "        super(name, size);\n", ""], "", "compile",
+    twist("sp5-no-super", "constructor 裡，把這行刪掉，", ["BestOf.java", "        super(name, size);\n", "", "ScoreBoard.java:ScoreBoard"], "System.out.println(new BestOf(\"Bo\", 2, 5).getName());", "compile",
       ["名字變成 null", "不能編譯", "一樣"], 1, "沒寫時，Java 會自動加 `super();`。但父類別沒有空的 constructor，所以不能編譯。"),
-    twist("sp5-private", "`average` 裡", ["BestOf.java", "        if (getCount() < 2) {", "        if (count < 2) {"], "", "compile",
+    twist("sp5-private", "`average` 裡", ["BestOf.java", "        if (getCount() < 2) {", "        if (count < 2) {"], "BestOf b = new BestOf(\"Bo\", 2, 5); b.add(70); System.out.println(b.average());", "compile",
       ["一樣", "不能編譯"], 1, "`count` 在父類別是 `private`。子類別的物件裡有它，但不能直接碰，要用 `getCount()`。"),
-    twist("sp5-overload", "`average` 的簽名", ["BestOf.java", "    @Override\n    public double average() {", "    public double average(int x) {"], "BestOf b = new BestOf(\"Bo\", 2, 0); b.add(90); b.add(60); System.out.println(b.rounded());", "75",
+    twist("sp5-overload", "`average` 的簽名", ["BestOf.java", "    @Override\n    public double average() {", "    public double average(int x) {", "ScoreBoard.java:average", "ScoreBoard.java:rounded"], "BestOf b = new BestOf(\"Bo\", 2, 0); b.add(90); b.add(60); System.out.println(b.rounded());", "75",
       ["90", "75", "不能編譯"], 1, "參數不同，就只是 overloading，`rounded()` 還是用父類別的 `average()`。寫 `@Override` 的話，Java 會馬上告訴你沒有覆寫到。"),
-    twist("sp5-forever", "`toString` 裡", ["BestOf.java", "        return super.toString() + \" (best)\";", "        return toString() + \" (best)\";"], "System.out.println(new BestOf(\"Bo\"));", "StackOverflowError",
+    twist("sp5-forever", "`toString` 裡", ["BestOf.java", "        return super.toString() + \" (best)\";", "        return toString() + \" (best)\";", "ScoreBoard.java:toString"], "System.out.println(new BestOf(\"Bo\"));", "StackOverflowError",
       ["一樣", "一直呼叫自己，直到壞掉", "不能編譯"], 1, "沒有 `super.`，就是呼叫自己的版本，自己又呼叫自己，永遠不會結束。"),
     twist("sp5-equals", "`equals` 的簽名", ["ScoreBoard.java", "    @Override\n    public boolean equals(Object o) {", "    public boolean equals(ScoreBoard o) {"], "ArrayList<ScoreBoard> l = new ArrayList<ScoreBoard>(); l.add(new ScoreBoard(\"A\")); System.out.println(l.contains(new ScoreBoard(\"A\")));", "false",
       ["true", "false", "不能編譯"], 1, "`contains` 只認得 `equals(Object)`。參數寫成 `ScoreBoard` 是另一個方法，原本的還在，問的是同一個物件嗎。"),
-    twist("sp5-tie", "`winner` 裡", ["Contest.java", "b.compareTo(best) > 0", "b.compareTo(best) >= 0"], "ArrayList<ScoreBoard> l = new ArrayList<ScoreBoard>(); l.add(new ScoreBoard(\"A\")); l.add(new ScoreBoard(\"B\")); System.out.println(Contest.winner(l).getName());", "B",
+    twist("sp5-tie", "`winner` 裡", ["Contest.java", "b.compareTo(best) > 0", "b.compareTo(best) >= 0", "ScoreBoard.java:compareTo"], "ArrayList<ScoreBoard> l = new ArrayList<ScoreBoard>(); l.add(new ScoreBoard(\"A\")); l.add(new ScoreBoard(\"B\")); System.out.println(Contest.winner(l).getName());", "B",
       ["A", "B", "不能編譯"], 1, "一樣高也會換人，所以變成選後面的。"),
     step("看 code：編譯看誰，執行看誰", "read"),
     {

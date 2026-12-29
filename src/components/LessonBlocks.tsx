@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 import type { LessonBlock, VizConfig } from "@/content/types";
 import { CheatSheet } from "./CheatSheet";
@@ -7,6 +8,10 @@ import { CodeMap } from "./CodeMap";
 import { FillTable, Inline, MarkedCode } from "./FillTable";
 import { Markdown } from "./Markdown";
 import { isPreviewViz } from "./viz/VizPanel";
+
+// Loaded only on pages with "change one line" questions: it brings every solution file with it.
+const TwistCode = dynamic(() => import("./TwistCard").then((m) => m.TwistCode));
+const TwistRun = dynamic(() => import("./TwistCard").then((m) => m.TwistRun));
 
 /**
  * Renders a ticket's lesson. A viz-link block embeds that visualization right here in the lesson
@@ -105,12 +110,7 @@ export function LessonBlocks({
                 {!lean && <div className="small muted">🔮 Predict before reading on (+5 XP)</div>}
                 <div id={`q-${b.id}`} style={{ fontWeight: 600 }}><Markdown>{b.question}</Markdown></div>
                 {b.code && <MarkedCode code={b.code} marks={b.marks} />}
-                {b.twist && (
-                  <div className="twist">
-                    <span className="small muted">原本</span><pre>{dedent(b.twist.from)}</pre>
-                    <span className="small muted">改成</span><pre className="to">{dedent(b.twist.to) || "（刪掉這行）"}</pre>
-                  </div>
-                )}
+                {b.twist && <TwistCode id={b.id} twist={b.twist} />}
                 {b.options.map((opt, k) => {
                   const cls = answered ? (k === b.answer ? "correct" : k === chosen ? "wrong" : "") : "";
                   return (
@@ -126,6 +126,7 @@ export function LessonBlocks({
                     <Markdown>{b.explain}</Markdown>
                   </div>
                 )}
+                {b.twist && <TwistRun id={b.id} twist={b.twist} canRun={answered} />}
               </div>
             );
           }
@@ -134,13 +135,6 @@ export function LessonBlocks({
       {showLeftover && leftover.map(({ i }) => embed(`extra-${i}`, i))}
     </>
   );
-}
-
-/** Removes the indentation shared by every line. */
-function dedent(code: string): string {
-  const lines = code.replace(/^\n+|\s+$/g, "").split("\n");
-  const pad = Math.min(...lines.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length));
-  return Number.isFinite(pad) ? lines.map((l) => l.slice(pad)).join("\n") : "";
 }
 
 /** "Why" question: the student writes first, then compares with a model answer. Never graded. */

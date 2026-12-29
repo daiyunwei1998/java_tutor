@@ -82,6 +82,21 @@ public class ScoreBoard {
     public String getName() { return name; }
     public int getCount() { return count; }
     public static int getMade() { return made; }
+
+    public void setName(String name) {
+        if (name != null && name.length() > 0) {
+            this.name = name;
+        }
+    }
+
+    public boolean setScore(int i, int score) {
+        if (i < 0 || i >= count || score < 0 || score > 100) {
+            return false;
+        }
+        scores[i] = score;
+        return true;
+    }
+
     public static int randomScore() {
         return (int) (Math.random() * 101);
     }
