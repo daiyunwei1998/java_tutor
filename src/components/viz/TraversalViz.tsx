@@ -8,7 +8,7 @@ import { CodeLines, SimBadge, StepControls, useStepper, Vars } from "./StepContr
 const MODE_LABEL: Record<TraversalMode, string> = { "row-major": "Row-major", "column-major": "Column-major", "enhanced-for": "Enhanced for" };
 
 /** showMemory adds the (imagined) contiguous-memory + cache model; used in the Knowledge Space, not in tickets. */
-export function TraversalViz({ modes, rows: r0, cols: c0, showMemory = false }: { modes: TraversalMode[]; rows: number; cols: number; showMemory?: boolean }) {
+export function TraversalViz({ modes, rows: r0, cols: c0, showMemory = false, hideCode = false }: { modes: TraversalMode[]; rows: number; cols: number; showMemory?: boolean; hideCode?: boolean }) {
   const [mode, setMode] = useState<TraversalMode>(modes[0]);
   const [rows, setRows] = useState(r0);
   const [cols, setCols] = useState(c0);
@@ -42,7 +42,7 @@ export function TraversalViz({ modes, rows: r0, cols: c0, showMemory = false }: 
         </label>
       </div>
       <SimBadge />
-      <CodeLines lines={TRAVERSAL_CODE[mode]} on={cur ? cur.line : null} />
+      {!hideCode && <CodeLines lines={TRAVERSAL_CODE[mode]} on={cur ? cur.line : null} />}
       <StepControls s={s} />
       <Vars vars={cur?.vars ?? { sum: 0 }} prev={prev?.vars} />
 

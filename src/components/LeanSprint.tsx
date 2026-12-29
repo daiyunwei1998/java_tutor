@@ -35,12 +35,13 @@ export function LeanSprint({ sprintId, children }: { sprintId: string; children?
         })}
       </ol>
       {pages.map((t) => {
+        const deck = t.blocks.some((b) => b.type === "slides");
         const p = cheatProgress(state(t.id).answers ?? {});
         return (
           <Link key={t.id} href={`/sprints/${sprintId}/tickets/${t.id}`} className="lean-item cheat-link">
-            <span className="n" aria-hidden>📋</span>
+            <span className="n" aria-hidden>{deck ? "🖼️" : "📋"}</span>
             <span className="t"><strong>{t.title}</strong><span className="small muted">{t.briefing}</span></span>
-            <span className="small">{p.locked}/{p.total} 條{p.review ? ` · 要複習 ${p.review}` : ""}</span>
+            {!deck && <span className="small">{p.locked}/{p.total} 條{p.review ? ` · 要複習 ${p.review}` : ""}</span>}
           </Link>
         );
       })}

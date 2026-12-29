@@ -4,9 +4,11 @@ import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 import type { LessonBlock, VizConfig } from "@/content/types";
 import { CheatSheet } from "./CheatSheet";
+import { AnatomyCard, ClozeCard } from "./ClozeCard";
 import { CodeMap } from "./CodeMap";
 import { FillTable, Inline, MarkedCode } from "./FillTable";
 import { Markdown } from "./Markdown";
+import { SlideDeck } from "./SlideDeck";
 import { isPreviewViz } from "./viz/VizPanel";
 
 // Loaded only on pages with "change one line" questions: it brings every solution file with it.
@@ -43,7 +45,7 @@ export function LessonBlocks({
   showLeftover?: boolean;
 }) {
   const embedded = new Set<number>();
-  const referenced = new Set(blocks.flatMap((b) => (b.type === "viz-link" ? [b.vizIndex] : [])));
+  const referenced = new Set(blocks.flatMap((b) => (b.type === "viz-link" ? [b.vizIndex] : b.type === "slides" ? visualizations.map((_, i) => i) : [])));
   const leftover = visualizations.map((v, i) => ({ v, i })).filter(({ v, i }) => !referenced.has(i) && !isPreviewViz(v));
   const embed = (key: string | number, index: number, label?: string) => {
     const v = visualizations[index];
@@ -98,6 +100,12 @@ export function LessonBlocks({
             return <FillTable key={b.id} block={b} answers={answers} onAnswer={(id, text) => onAnswer?.(id, text)} />;
           case "cheatsheet":
             return <CheatSheet key={i} answers={answers} onAnswer={(id, text) => onAnswer?.(id, text)} />;
+          case "slides":
+            return <SlideDeck key={i} renderViz={renderViz} />;
+          case "cloze":
+            return <ClozeCard key={b.id} block={b} answers={answers} onAnswer={(id, text) => onAnswer?.(id, text)} />;
+          case "anatomy":
+            return <AnatomyCard key={b.id} block={b} predictions={predictions} onPredict={onPredict} />;
           case "code-map":
             return <CodeMap key={`${i}-${b.mode ?? "explore"}`} code={b.code} concepts={b.concepts} title={b.title} mode={b.mode} />;
           case "short-answer":

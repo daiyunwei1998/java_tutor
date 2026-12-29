@@ -38,6 +38,16 @@ export function lessonMistakes(store: Store | null, sprint: Sprint): LessonMista
         if (p !== undefined && p !== b.answer) {
           out.push({ key: b.id, ticketId: t.id, lesson: t.title, question: b.question, code: b.code, answer: b.options[b.answer], explain: b.explain });
         }
+      } else if (b.type === "anatomy") {
+        b.parts.forEach((x, k) => {
+          const p = st.predictions[`${b.id}:${k}`];
+          if (p !== undefined && p !== x.answer) out.push({ key: `${b.id}:${k}`, ticketId: t.id, lesson: t.title, question: x.q, code: b.code.replace(/[⟦⟧]/g, ""), answer: x.options[x.answer], explain: x.explain });
+        });
+      } else if (b.type === "cloze") {
+        for (const k of (st.answers?.[`${b.id}:miss`] ?? "").split(",").filter(Boolean).map(Number)) {
+          const x = b.blanks[k];
+          if (x) out.push({ key: `${b.id}:${k}`, ticketId: t.id, lesson: t.title, question: x.ask, answer: `\`${Array.isArray(x.a) ? x.a[0] : x.a}\`` });
+        }
       } else if (b.type === "fill-table") {
         for (const r of (st.answers?.[`${b.id}:miss`] ?? "").split(",").filter(Boolean)) {
           const row = b.rows[Number(r)];

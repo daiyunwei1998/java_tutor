@@ -66,32 +66,67 @@ const boardShadow = (() => {
 /** A parent method that calls an overridden method. */
 const bestOf = (() => {
   const t = new Tracer(`
-class ScoreBoard {
-    double average() { return 75.0; }   // 全部一起算
-    int rounded() { return (int) (average() + 0.5); }
+class BankAccount {
+    double balance = 100;
+    double fee() { return 5; }
+    double afterFee() { return balance - fee(); }
 }
-class BestOf extends ScoreBoard {
-    double average() { return 90.0; }   // 去掉最低分
+class SavingsAccount extends BankAccount {
+    double fee() { return 0; }
 }
-// main:（兩個都加了 90 和 60）
-ScoreBoard a = new ScoreBoard();
-ScoreBoard x = new BestOf();
-System.out.println(a.rounded());
-System.out.println(x.rounded());
+// main:
+BankAccount a = new BankAccount();
+BankAccount x = new SavingsAccount();
+System.out.println(a.afterFee());
+System.out.println(x.afterFee());
 `);
   t.call("main");
-  const a = t.newObject("ScoreBoard", { count: 2 });
-  t.set("a", a).step(9, "`a` 的物件是 `ScoreBoard`。");
-  const x = t.newObject("BestOf", { count: 2, bonus: 0 });
-  t.set("x", x).step(10, "`x` 宣告成 `ScoreBoard`，但**真正的物件**是 `BestOf`。");
-  t.print("75").step(11, "`a` 是 `ScoreBoard`，`average()` 跑自己的，印出 75。");
-  t.call("rounded()", { this: x }).step(3, "`BestOf` 沒寫 `rounded()`，所以跑父類別的。注意 `this` 指向誰。", {
-    ask: { q: "這裡的 average() 會跑哪一個？", options: ["ScoreBoard 的，因為現在在 ScoreBoard 裡", "BestOf 的，因為 this 是 BestOf"], answer: 1, explain: "永遠看真正的物件，不看程式寫在哪裡。" },
+  const a = t.newObject("BankAccount", { balance: "100.0" });
+  t.set("a", a).step(10, "`a` 的物件是 `BankAccount`。");
+  const x = t.newObject("SavingsAccount", { balance: "100.0" });
+  t.set("x", x).step(11, "`x` 宣告成 `BankAccount`，但**真正的物件**是 `SavingsAccount`。");
+  t.print("95.0").step(12, "`a` 是 `BankAccount`，`fee()` 跑自己的，印出 95.0。");
+  t.call("afterFee()", { this: x }).step(4, "`SavingsAccount` 沒寫 `afterFee()`，所以跑父類別的。注意 `this` 指向誰。", {
+    ask: { q: "這裡的 fee() 會跑哪一個？", options: ["BankAccount 的，因為現在在 BankAccount 裡", "SavingsAccount 的，因為 this 是 SavingsAccount"], answer: 1, explain: "永遠看真正的物件，不看程式寫在哪裡。" },
   });
-  t.call("BestOf.average()", { this: x }).step(6, "`this` 是 `BestOf`，所以跑 `BestOf` 的 `average()`，得到 90.0。");
-  t.ret().step(3, "回到 `rounded()`，算出 90。");
-  t.ret().print("90").step(12, "印出 90。所以只要覆寫 `average()`，`rounded()` 和 `toString()` 就自動跟著對了。");
+  t.call("SavingsAccount.fee()", { this: x }).step(7, "`this` 是 `SavingsAccount`，所以跑它的 `fee()`，得到 0。");
+  t.ret().step(4, "回到 `afterFee()`，算出 100.0。");
+  t.ret().print("100.0").step(13, "印出 100.0。只覆寫 `fee()`，父類別的 `afterFee()` 就自動跟著對了。");
   return t.build();
 })();
 
-export const shopTraces: Record<"board-new" | "board-shadow" | "best-of", Trace> = { "board-new": boardNew, "board-shadow": boardShadow, "best-of": bestOf };
+/** One field per object, one static field for the whole class. */
+const acctStatic = (() => {
+  const t = new Tracer(`
+class BankAccount {
+    double balance;
+    static int made = 0;
+    BankAccount(double balance) {
+        this.balance = balance;
+        made++;
+    }
+}
+// main:
+BankAccount a, b;
+a = new BankAccount(100);
+b = new BankAccount(50);
+b.balance = 80;
+System.out.println(BankAccount.made);
+`);
+  t.call("main");
+  const cls = t.newObject("class BankAccount", { made: 0 });
+  t.set("BankAccount", cls).step(3, "還沒有 `new`，`made` 就在了。`static` 屬於 **class**，不屬於任何一個物件。");
+  const a = t.newObject("BankAccount", { balance: 100 });
+  t.setField(cls, "made", 1).set("a", a).step(11, "`new` 做出第一個物件，它有自己的 `balance`。`made` 不在物件裡，在 class 那一份。", {
+    ask: { q: "再 new 一個 b，會有幾個 balance？幾個 made？", options: ["2 個 balance，2 個 made", "2 個 balance，1 個 made", "1 個 balance，1 個 made"], answer: 1, explain: "一般欄位每個物件一份，static 全部共用一份。" },
+  });
+  const b = t.newObject("BankAccount", { balance: 50 });
+  t.setField(cls, "made", 2).set("b", b).step(12, "第二個物件又有自己的 `balance`。`made` 還是同一份，變成 2。", {
+    ask: { q: "b.balance = 80; 之後，a.balance 是多少？", options: ["80", "100"], answer: 1, explain: "balance 是每個物件自己的，改 b 不會動到 a。" },
+  });
+  t.setField(b, "balance", 80).step(13, "只有 `b` 變了，`a` 還是 100。");
+  t.print("2").step(14, "用 **class 的名字**拿：`BankAccount.made`，不用先有物件。所以 static 方法裡也沒有 `this`，看不到 `balance`。");
+  return t.build();
+})();
+
+export const shopTraces: Record<"board-new" | "board-shadow" | "best-of" | "acct-static", Trace> = { "acct-static": acctStatic, "board-new": boardNew, "board-shadow": boardShadow, "best-of": bestOf };

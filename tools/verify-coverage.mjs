@@ -16,7 +16,7 @@ const methods = new Set();
 for (const t of tickets.filter((x) => !x.noCode)) {
   // A method counts only where the starter differs from the solution, i.e. the student really writes it.
   const dir = join(root, "tools/solutions", t.task.solution);
-  const bodies = (src) => Object.fromEntries([...src.matchAll(/^    (?:@Override\s+)?public [^=;{]*?(\w+)\([^)]*\)[^{\n]*\{([\s\S]*?)(?:^    \}|\}$)/gm)].map((m) => [m[1] + m[0].slice(0, m[0].indexOf("{")).replace(/\s+/g, " "), [m[1], m[2].replace(/\s+/g, " ")]]));
+  const bodies = (src) => Object.fromEntries([...src.matchAll(/^    (?:@Override\s+)?public [^=;{]*?(\w+)\([^)]*\)[^{\n]*\{([^\n]*(?=\}$)|[\s\S]*?(?=^    \}$))/gm)].map((m) => [m[1] + m[0].slice(0, m[0].indexOf("{")).replace(/\s+/g, " "), [m[1], m[2].replace(/\s+/g, " ")]]));
   for (const n of readdirSync(dir)) {
     const start = Object.values(bodies(t.task.files.find((f) => f.path === n).content)).map(([k, b]) => k + b);
     for (const [k, b] of Object.values(bodies(readFileSync(join(dir, n), "utf8")))) if (!start.includes(k + b)) methods.add(`${t.id}.${k}`);

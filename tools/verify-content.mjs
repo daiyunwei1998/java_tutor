@@ -69,5 +69,22 @@ for (const t of allTickets) {
     if (got !== expect) { console.log("BAD", b.id, "expected", JSON.stringify(expect), "got", JSON.stringify(got)); failed = true; }
   }
 }
+// Fill-in code: with the first answer in every blank it must be part of the solution file.
+let clozes = 0;
+const squeeze = (s) => s.replace(/\s+/g, "");
+for (const t of allTickets) {
+  for (const b of t.blocks.filter((x) => x.type === "cloze")) {
+    clozes++;
+    const parts = b.code.split("▢");
+    if (parts.length !== b.blanks.length + 1) { console.log("BAD", b.id, "number of blanks"); failed = true; continue; }
+    if (!b.file) continue;
+    const filled = parts.map((p, i) => p + (i < b.blanks.length ? [b.blanks[i].a].flat()[0] : "")).join("");
+    if (!squeeze(readFileSync(join(root, "tools/solutions", t.task.solution, b.file), "utf8")).includes(squeeze(filled))) { console.log("BAD", b.id, "filled-in code is not in", b.file); failed = true; }
+  }
+  for (const b of t.blocks.filter((x) => x.type === "anatomy")) {
+    if ((b.code.match(/⟦/g) ?? []).length !== b.parts.length) { console.log("BAD", b.id, "number of parts"); failed = true; }
+  }
+}
+console.log(`${clozes} fill-in codes checked`);
 console.log(`${twists} "change one line" questions checked`);
 process.exit(failed ? 1 : 0);

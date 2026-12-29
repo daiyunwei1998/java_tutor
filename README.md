@@ -32,7 +32,7 @@ Each sprint has its own mini project and story (Sprint 1: the Mini Photoshop at 
   [Ably](https://ably.com) (free tier) because Vercel functions cannot keep WebSockets open; set `ABLY_API_KEY`.
   Locally without a key, two tabs of the same browser are linked instead (one student tab, one `/admin` tab).
 - **Lean sprints** (`lean: true` in `sprint.ts`, e.g. Sprint 5 `shop`): a plain lesson list with no kanban, XP, PR, notes or AI.
-  Live teacher sessions still work. A lesson is done when its tests pass. Sprint 5 reviews Units 1–10 in five problems
+  Live teacher sessions still work. A lesson is done when its tests pass. Sprint 5 reviews Units 1–10 in ten problems
   (write methods from a description → change one line and predict → read signatures) plus a zoomable cheat sheet
   (`s05-shop/cheatsheet.ts`). `s05-shop/coverage.ts` maps every textbook section and Coding Practice exercise.
   Checks: `tools/verify-content.mjs` (also makes every "change one line" edit for real), `tools/verify-cheatsheet.mjs`,

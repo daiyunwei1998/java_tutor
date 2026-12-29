@@ -25,9 +25,9 @@ export function renderViz(v: VizConfig, ticket: Ticket, files: Record<string, st
     case "array-list":
       return <ArrayListViz />;
     case "array-algo":
-      return <ArrayAlgoViz algorithms={v.algorithms} />;
+      return <ArrayAlgoViz algorithms={v.algorithms} hideCode={v.hideCode} />;
     case "traversal":
-      return <TraversalViz modes={v.modes} rows={v.rows} cols={v.cols} />;
+      return <TraversalViz modes={v.modes} rows={v.rows} cols={v.cols} hideCode={v.hideCode} />;
     case "matrix-algo":
       return <MatrixAlgoViz algorithms={v.algorithms} />;
     case "image-lab":

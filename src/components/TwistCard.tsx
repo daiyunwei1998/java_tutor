@@ -65,7 +65,7 @@ export function TwistRun({ id, twist, canRun }: { id: string; twist: Twist; canR
     if (running) return;
     setRunning(true);
     setOut(null);
-    const files = FILES[id.replace(/^sp(\d)-.*/, "SP-$1")];
+    const files = FILES[id.replace(/^q(\d+)-.*/, "CP-$1")];
     const exec = async (change: boolean) => {
       const all: Record<string, string> = { ...files, "Try.java": `import java.util.*;\npublic class Try { public static void main(String[] args) {\n${twist.run}\n} }\n` };
       if (change) all[twist.file] = all[twist.file].replace(twist.from, () => twist.to);

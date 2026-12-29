@@ -7,14 +7,14 @@ import type { Trace } from "@/lib/trace";
 
 export type VizConfig =
   | { type: "array-memory"; title?: string; presets: ArrayMemoryPresetId[] }
-  | { type: "traversal"; title?: string; modes: TraversalMode[]; rows: number; cols: number }
+  | { type: "traversal"; title?: string; modes: TraversalMode[]; rows: number; cols: number; hideCode?: boolean }
   | { type: "matrix-algo"; title?: string; algorithms: MatrixAlgorithmId[] }
   | { type: "image-lab"; title?: string; filter: ImageFilterId }
   | { type: "filter-lab"; title?: string; filter: FilterLabId }
   /** ArrayList playground: press a method, see its signature, return value and how the items shift. */
   | { type: "array-list"; title?: string }
   /** Step through one algorithm on a 1D array (search, sort, delete in a loop); the numbers can be edited. */
-  | { type: "array-algo"; title?: string; algorithms: ArrayAlgoId[] }
+  | { type: "array-algo"; title?: string; algorithms: ArrayAlgoId[]; /** Leave the code out, when the student is about to fill it in. */ hideCode?: boolean }
   | { type: "concept"; title?: string; concept: ConceptId; /** Which topic of a multi-topic concept to open on. */ start?: string }
   /** A code ↔ memory trace (frames, heap, arrows), looked up by id in src/content/traces.ts. Simulated, not the student's code. */
   | { type: "trace"; title?: string; traceId: TraceId; caption?: string };
@@ -28,7 +28,7 @@ export type ImageFilterId = "brighten";
 export type FilterLabId = "grayscale" | "flip" | "blur" | "edges" | "pipeline" | "selection";
 /** Worked-example explanations with real photos and numbers (components/viz/concepts/). */
 /** Hand-written traces registered in src/content/traces.ts. */
-export type TraceId = "prim-vs-ref" | "field-vs-local" | "two-objects" | "shadowing" | "super-chain" | "dispatch-overload" | "board-new" | "board-shadow" | "best-of";
+export type TraceId = "prim-vs-ref" | "field-vs-local" | "two-objects" | "shadowing" | "super-chain" | "dispatch-overload" | "board-new" | "board-shadow" | "best-of" | "acct-static";
 export type ConceptId = "rgb-grayscale" | "flip-mapping" | "box-blur" | "sobel" | "pipeline-frames" | "loop-bounds"
   | "life-neighbors" | "spiral-bounds" | "pascal-triangle";
 
@@ -58,6 +58,12 @@ export type LessonBlock =
    * a dropdown when `opts` is set, otherwise a text box. Saved with the ticket, so the teacher sees it live.
    */
   | { type: "fill-table"; id: string; title?: string; code?: string; marks?: number[]; head: string[]; rows: (string | FillCell)[][]; explain?: string }
+  /** One slide per chapter (src/content/sprints/s05-shop/slides.ts). */
+  | { type: "slides" }
+  /** Code with blanks (▢), one question per blank. `file`: the solution file that contains the filled-in code (checked). */
+  | { type: "cloze"; id: string; title?: string; code: string; blanks: { a: string | string[]; ask: string }[]; file?: string; explain?: string }
+  /** Code whose ⟦marked⟧ parts are asked about one at a time: what is this part, what does it mean? */
+  | { type: "anatomy"; id: string; title?: string; code: string; parts: { q: string; options: string[]; answer: number; explain: string }[] }
   /** The puzzle-style cheat sheet (cards in src/content/sprints/s05-shop/cheatsheet.ts). */
   | { type: "cheatsheet" }
   | { type: "viz-link"; vizIndex: number; label: string }
