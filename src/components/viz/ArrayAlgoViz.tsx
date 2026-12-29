@@ -10,7 +10,7 @@ type State = { alg: ArrayAlgoId; i: number; text: string; target: string };
 const start = (alg: ArrayAlgoId): State => ({ alg, i: 0, text: ALGOS[alg].sample.join(", "), target: String(ALGOS[alg].sampleTarget ?? "") });
 
 /** Search, sort and delete-in-a-loop, one step at a time, on numbers the student or teacher can change. */
-export function ArrayAlgoViz({ algorithms }: { algorithms: ArrayAlgoId[] }) {
+export function ArrayAlgoViz({ algorithms, hideCode = false }: { algorithms: ArrayAlgoId[]; hideCode?: boolean }) {
   const [s, setS] = useState<State>(() => start(algorithms[0]));
   const [playing, setPlaying] = useState(false);
   useLiveSync(`algo:${algorithms[0]}`, s, setS);
@@ -64,7 +64,7 @@ export function ArrayAlgoViz({ algorithms }: { algorithms: ArrayAlgoId[] }) {
         <button className="btn small" onClick={() => { if (i === last) go(0); setPlaying(!playing); }}>{playing ? "⏸ 暫停" : "自動播放"}</button>
         <span className="small muted">{i} / {last}</span>
       </div>
-      <CodeLines lines={algo.code} on={cur.line} />
+      {!hideCode && <CodeLines lines={algo.code} on={cur.line} />}
       <Vars vars={cur.vars} prev={steps[i - 1]?.vars} />
     </div>
   );
