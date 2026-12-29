@@ -11,10 +11,15 @@ export type VizConfig =
   | { type: "matrix-algo"; title?: string; algorithms: MatrixAlgorithmId[] }
   | { type: "image-lab"; title?: string; filter: ImageFilterId }
   | { type: "filter-lab"; title?: string; filter: FilterLabId }
+  /** ArrayList playground: press a method, see its signature, return value and how the items shift. */
+  | { type: "array-list"; title?: string }
+  /** Step through one algorithm on a 1D array (search, sort, delete in a loop); the numbers can be edited. */
+  | { type: "array-algo"; title?: string; algorithms: ArrayAlgoId[] }
   | { type: "concept"; title?: string; concept: ConceptId; /** Which topic of a multi-topic concept to open on. */ start?: string }
   /** A code ↔ memory trace (frames, heap, arrows), looked up by id in src/content/traces.ts. Simulated, not the student's code. */
   | { type: "trace"; title?: string; traceId: TraceId; caption?: string };
 
+export type ArrayAlgoId = "max" | "find" | "binary" | "selection" | "insertion" | "remove-forward" | "remove-backward";
 export type ArrayMemoryPresetId = "jagged" | "rectangular" | "alias" | "shared-row" | "null-row";
 export type TraversalMode = "row-major" | "column-major" | "enhanced-for";
 export type MatrixAlgorithmId = "row-sum" | "column-sum" | "main-diagonal" | "anti-diagonal" | "max" | "transpose";
@@ -23,22 +28,31 @@ export type ImageFilterId = "brighten";
 export type FilterLabId = "grayscale" | "flip" | "blur" | "edges" | "pipeline" | "selection";
 /** Worked-example explanations with real photos and numbers (components/viz/concepts/). */
 /** Hand-written traces registered in src/content/traces.ts. */
-export type TraceId = "prim-vs-ref" | "field-vs-local" | "two-objects" | "shadowing" | "super-chain" | "dispatch-overload";
+export type TraceId = "prim-vs-ref" | "field-vs-local" | "two-objects" | "shadowing" | "super-chain" | "dispatch-overload" | "cup-objects" | "hotcup-calls";
 export type ConceptId = "rgb-grayscale" | "flip-mapping" | "box-blur" | "sobel" | "pipeline-frames" | "loop-bounds"
   | "life-neighbors" | "spiral-bounds" | "pascal-triangle";
 
 export type LessonBlock =
   | { type: "markdown"; md: string }
-  | { type: "code"; code: string; caption?: string }
+  | { type: "code"; code: string; caption?: string; /** 1-based lines to highlight. */ marks?: number[] }
   | {
       type: "predict";
       id: string;
       question: string;
       code?: string;
+      /** 1-based lines of `code` to highlight: the question is about these lines. */
+      marks?: number[];
       options: string[];
       answer: number;
       explain: string;
     }
+  /**
+   * A table the student completes (e.g. method signatures). A string cell is given; an object cell is filled in:
+   * a dropdown when `opts` is set, otherwise a text box. Saved with the ticket, so the teacher sees it live.
+   */
+  | { type: "fill-table"; id: string; title?: string; code?: string; marks?: number[]; head: string[]; rows: (string | FillCell)[][]; explain?: string }
+  /** The puzzle-style cheat sheet (cards in src/content/sprints/s05-shop/cheatsheet.ts). */
+  | { type: "cheatsheet" }
   | { type: "viz-link"; vizIndex: number; label: string }
   /**
    * A "why" question answered in the student's own words. Never auto-graded: after saving, the student sees a
@@ -58,6 +72,9 @@ export type LessonBlock =
    * highlights its lines; "spot check" names a random concept and the student clicks a line that shows it.
    */
   | { type: "code-map"; title?: string; code: string; concepts: CodeConcept[]; mode?: "explore" | "quiz" };
+
+/** `a` = accepted answer(s); the first one is shown as the solution. */
+export type FillCell = { a: string | string[]; opts?: string[] };
 
 /** One concept on a code map. ranges are 1-based inclusive line ranges in the map's code. */
 export type CodeConcept = { id: string; label: string; group: string; explain: string; ranges: [number, number][] };
@@ -123,6 +140,8 @@ export type Ticket = {
   blocks: LessonBlock[];
   visualizations: VizConfig[];
   task: CodeTask;
+  /** A page without a coding task (e.g. the cheat sheet): no code tab, never checked by tools/verify-content.mjs. */
+  noCode?: boolean;
   /** When set, the workspace shows the Pixel Arena game and the class preview next to the lesson and code. */
   game?: GameConfig;
 };
@@ -175,6 +194,11 @@ export type Sprint = {
   /** Tickets planned for later, shown greyed out on the board. */
   /** Deeper, optional material for this sprint's topic (see KnowledgeTopic). */
   knowledge?: KnowledgeTopic[];
+  /**
+   * Lean lessons: a plain lesson list instead of the kanban board; no XP, story, PR, notes or AI. A lesson is done
+   * when its tests pass. Live teacher sessions work as in every other sprint.
+   */
+  lean?: boolean;
   /** Wording for a review sprint (no tickets): shown above its lesson list. */
   reviewIntro?: string;
 };

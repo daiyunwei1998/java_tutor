@@ -6,6 +6,7 @@ import { getSprint } from "@/content/registry";
 import { getTicketState, ticketKey, type TicketState, type TicketStatus, updateTicket, useStore } from "@/lib/progress";
 import { useIssuedTickets } from "@/lib/issued";
 import { sprintProgress, STATUS_LABEL, STATUSES } from "@/lib/ticket-status";
+import { LeanSprint } from "./LeanSprint";
 import { SprintProgressBar } from "./SprintProgressBar";
 import { StarButton } from "./StarButton";
 
@@ -32,6 +33,10 @@ function moveTo(key: string, to: TicketStatus) {
 }
 
 export function SprintBoard({ sprintId }: { sprintId: string }) {
+  return getSprint(sprintId)!.lean ? <LeanSprint sprintId={sprintId} /> : <KanbanBoard sprintId={sprintId} />;
+}
+
+function KanbanBoard({ sprintId }: { sprintId: string }) {
   const sprint = getSprint(sprintId)!;
   const store = useStore();
   const issued = useIssuedTickets(sprint);

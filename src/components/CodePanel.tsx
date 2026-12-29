@@ -31,7 +31,10 @@ export function CodePanel({
   split = false,
   outputSide = "below",
   previewSignal = 0,
+  lean = false,
 }: {
+  /** Lean sprints: no AI buttons. */
+  lean?: boolean;
   ticket: Ticket;
   files: Record<string, string>;
   onChangeFile: (path: string, content: string) => void;
@@ -314,9 +317,11 @@ export function CodePanel({
         {previewViz && (
           <button className="btn" onClick={openPreview} title="Run your code on a real image and see the result">🖼 Try on an image</button>
         )}
-        <button className="btn" onClick={debugWithAi} disabled={ai.busy} title="Send your code and the latest error to the AI mentor">
-          {ai.busy ? "🤖 Thinking…" : "🤖 AI Debug Help"}
-        </button>
+        {!lean && (
+          <button className="btn" onClick={debugWithAi} disabled={ai.busy} title="Send your code and the latest error to the AI mentor">
+            {ai.busy ? "🤖 Thinking…" : "🤖 AI Debug Help"}
+          </button>
+        )}
         <div className="spacer" />
         <span className="small muted row" style={{ gap: 6 }} aria-live="polite">
           <span className={`status-dot ${runner.s}`} />
@@ -373,7 +378,7 @@ export function CodePanel({
         {runner.s === "error" && <div className="console err">{runner.err}</div>}
         {!result && !ai.text && !ai.error && (
           <p className="muted small" style={{ margin: 0 }}>
-            Press <strong>▶ Run main</strong> to see output, or <strong>✓ Run tests</strong> to check your work. Stuck? Open a hint, press 🤖,
+            Press <strong>▶ Run main</strong> to see output, or <strong>✓ Run tests</strong> to check your work. Stuck? Open a hint{lean ? "" : ", press 🤖"},
             or press <strong>🐞 Debug</strong> to run your code step by step (click left of a line number first to choose where it pauses).
           </p>
         )}
@@ -423,10 +428,12 @@ export function CodePanel({
             )}
           </div>
         )}
-        <details style={{ marginTop: 8 }}>
-          <summary className="small muted">Add a note for the AI? (optional)</summary>
-          <input type="text" value={aiQuestion} onChange={(e) => setAiQuestion(e.target.value)} maxLength={500} placeholder="e.g. I don't get why the column goes out of range" style={{ width: "100%", marginTop: 6 }} />
-        </details>
+        {!lean && (
+          <details style={{ marginTop: 8 }}>
+            <summary className="small muted">Add a note for the AI? (optional)</summary>
+            <input type="text" value={aiQuestion} onChange={(e) => setAiQuestion(e.target.value)} maxLength={500} placeholder="e.g. I don't get why the column goes out of range" style={{ width: "100%", marginTop: 6 }} />
+          </details>
+        )}
         {ai.error && <div className="ai-box error" role="alert">⚠️ {ai.error}</div>}
         {ai.text && (
           <div className="ai-box">

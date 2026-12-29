@@ -7,6 +7,7 @@ import { getTicketState, levelOf, ticketKey, useStore, xpOf } from "@/lib/progre
 import { useIssuedTickets } from "@/lib/issued";
 import { sprintProgress } from "@/lib/ticket-status";
 import { xpByKey } from "@/components/AppShell";
+import { LeanSprint } from "@/components/LeanSprint";
 import { SprintProgressBar } from "@/components/SprintProgressBar";
 
 const STATUS_TEXT: Record<Sprint["status"], string> = { current: "This week", done: "Finished", upcoming: "Coming soon" };
@@ -18,6 +19,17 @@ export default function DashboardPage() {
   const name = store?.profile?.name ?? "Junior Dev";
   const cur = currentSprint();
   const others = sprints.filter((s) => s !== cur);
+
+  if (cur?.lean) {
+    return (
+      <LeanSprint sprintId={cur.id}>
+        <details className="lean-old">
+          <summary>之前的課程</summary>
+          <div className="grid2">{others.map((s) => <SprintCard key={s.id} sprint={s} store={store} />)}</div>
+        </details>
+      </LeanSprint>
+    );
+  }
 
   return (
     <div className="page">

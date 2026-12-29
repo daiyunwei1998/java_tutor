@@ -19,6 +19,7 @@ const cp = `${jars}/tutor-runtime.jar:${jars}/ecj.jar`;
 const bridge = (...a) => JSON.parse(execFileSync("java", ["-Dstdout.encoding=UTF-8", "-cp", cp, "tutor.Bridge", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().split("\n").pop());
 let failed = false;
 for (const t of allTickets) {
+  if (t.noCode) continue;
   for (const variant of ["starter", "solution"]) {
     const dir = join("/tmp", "verify", t.id, variant) + "/";
     rmSync(dir, { recursive: true, force: true }); mkdirSync(dir + "src", { recursive: true });

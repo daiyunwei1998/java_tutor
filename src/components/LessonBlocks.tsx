@@ -2,7 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import type { LessonBlock, VizConfig } from "@/content/types";
+import { CheatSheet } from "./CheatSheet";
 import { CodeMap } from "./CodeMap";
+import { FillTable, Inline, MarkedCode } from "./FillTable";
 import { Markdown } from "./Markdown";
 import { isPreviewViz } from "./viz/VizPanel";
 
@@ -21,7 +23,9 @@ export function LessonBlocks({
   answers = {},
   onAnswer,
   showLeftover = true,
+  lean = false,
 }: {
+  lean?: boolean;
   blocks: LessonBlock[];
   predictions: Record<string, number>;
   onPredict: (id: string, choice: number) => void;
@@ -59,7 +63,7 @@ export function LessonBlocks({
           case "code":
             return (
               <figure key={i} style={{ margin: "10px 0" }}>
-                <pre className="console" style={{ color: "var(--text)" }}>{b.code}</pre>
+                <MarkedCode code={b.code} marks={b.marks} />
                 {b.caption && <figcaption className="small muted">{b.caption}</figcaption>}
               </figure>
             );
@@ -85,6 +89,10 @@ export function LessonBlocks({
           case "step":
             // Only reached when a full lesson is shown at once (e.g. the admin preview).
             return <h3 key={i} className="step-heading">Step: {b.title}</h3>;
+          case "fill-table":
+            return <FillTable key={b.id} block={b} answers={answers} onAnswer={(id, text) => onAnswer?.(id, text)} />;
+          case "cheatsheet":
+            return <CheatSheet key={i} answers={answers} onAnswer={(id, text) => onAnswer?.(id, text)} />;
           case "code-map":
             return <CodeMap key={`${i}-${b.mode ?? "explore"}`} code={b.code} concepts={b.concepts} title={b.title} mode={b.mode} />;
           case "short-answer":
@@ -94,15 +102,15 @@ export function LessonBlocks({
             const answered = chosen !== undefined;
             return (
               <div key={i} className="predict" role="group" aria-labelledby={`q-${b.id}`}>
-                <div className="small muted">🔮 Predict before reading on (+5 XP)</div>
-                <div id={`q-${b.id}`} style={{ fontWeight: 600 }}>{b.question}</div>
-                {b.code && <pre className="console" style={{ color: "var(--text)" }}>{b.code}</pre>}
+                {!lean && <div className="small muted">🔮 Predict before reading on (+5 XP)</div>}
+                <div id={`q-${b.id}`} style={{ fontWeight: 600 }}><Markdown>{b.question}</Markdown></div>
+                {b.code && <MarkedCode code={b.code} marks={b.marks} />}
                 {b.options.map((opt, k) => {
                   const cls = answered ? (k === b.answer ? "correct" : k === chosen ? "wrong" : "") : "";
                   return (
                     <button key={k} className={`btn opt ${cls}`} disabled={answered} onClick={() => onPredict(b.id, k)} aria-pressed={chosen === k}>
                       {answered && k === b.answer ? "✓ " : answered && k === chosen ? "✗ " : ""}
-                      {opt}
+                      <Inline text={opt} />
                     </button>
                   );
                 })}

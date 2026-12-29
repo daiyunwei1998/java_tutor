@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { currentSprint, SITE_NAME, sprints } from "@/content/registry";
+import { currentSprint, getSprint, SITE_NAME, sprints } from "@/content/registry";
 import { levelOf, login, logout, ticketKey, useStore, xpOf } from "@/lib/progress";
 import { ChatWidget } from "./ChatWidget";
 import { NotesWidget } from "./NotesWidget";
@@ -21,6 +21,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const xp = xpOf(store, xpByKey);
   const level = levelOf(xp);
   const cur = currentSprint();
+  // Lean sprints show only the lesson: no menu, XP, AI chat or notes.
+  const lean = path === "/" ? !!cur?.lean : !!getSprint(path.match(/^\/sprints\/([^/]+)/)?.[1] ?? "")?.lean;
 
   // Admin pages bring their own top bar and menu (src/app/admin/layout.tsx), never the student one.
   if (isAdmin) return <WorkspaceProvider>{children}</WorkspaceProvider>;
@@ -31,20 +33,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/" className="brand">
           <span aria-hidden>☕</span> <span className="brand-text">{SITE_NAME}</span>
         </Link>
-        <nav className="topnav" aria-label="Main menu">
+        {!lean && <nav className="topnav" aria-label="Main menu">
           <Link href="/" className={path === "/" ? "active" : ""}>Dashboard</Link>
           {!!cur?.tickets.length && <Link href={`/sprints/${cur.id}`} className={path.startsWith("/sprints") && !path.includes("/knowledge") ? "active" : ""}>Sprint board</Link>}
           {cur?.knowledge?.length ? <Link href={`/sprints/${cur.id}/knowledge`} className={path.includes("/knowledge") ? "active" : ""}>{cur.tickets.length ? "Knowledge Space" : "Review"}</Link> : null}
           <Link href="/web-map" className={path.startsWith("/web-map") ? "active" : ""}>Web Map</Link>
           {store?.profile && <Link href="/notes" className={path.startsWith("/notes") ? "active" : ""}>My notes</Link>}
-        </nav>
+        </nav>}
         <div className="spacer" />
         <ThemeToggle />
         {store?.profile && (
           <div className="badge-level" title={`${xp} XP`}>
             <span className="avatar" aria-hidden>{store.profile.name.slice(0, 1).toUpperCase()}</span>
             <span className="level-text">
-              <strong style={{ color: "var(--text)" }}>{store.profile.name}</strong> · {level.title} · {xp} XP
+              <strong style={{ color: "var(--text)" }}>{store.profile.name}</strong>{!lean && <> · {level.title} · {xp} XP</>}
             </span>
             <button className="btn small ghost" onClick={logout} title="Log out (switch account)">Log out</button>
           </div>
@@ -52,8 +54,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
       <main>{children}</main>
       {store && !store.auth && <Login />}
-      {store?.profile && <ChatWidget />}
-      {store?.profile && <NotesWidget />}
+      {store?.profile && !lean && <ChatWidget />}
+      {store?.profile && !lean && <NotesWidget />}
     </WorkspaceProvider>
   );
 }

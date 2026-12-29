@@ -218,7 +218,8 @@ export function LiveLayer({ peerLabel, highlighter = false }: { peerLabel: strin
     }));
 
     // ----- button presses and inputs inside visualizations (their state lives in the components) -----
-    const inLiveClicks = (t: EventTarget | null) => (t instanceof Element ? t.closest("[data-live-clicks]") && liveRoot()?.contains(t) : false);
+    // [data-live-own]: that component syncs its own state (useLiveSync), so its clicks must not be replayed too.
+    const inLiveClicks = (t: EventTarget | null) => (t instanceof Element ? t.closest("[data-live-clicks]") && !t.closest("[data-live-own]") && liveRoot()?.contains(t) : false);
     listen("click", (e) => {
       if (!live.peer || !e.isTrusted || !inLiveClicks(e.target)) return;
       const target = (e.target as Element).closest("button, [role=button], [role=tab], label, a") ?? (e.target as Element);

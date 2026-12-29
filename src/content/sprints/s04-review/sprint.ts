@@ -6,7 +6,7 @@ export const sprintReview: Sprint = {
   number: 4,
   topic: "Unit 1–10 Review",
   unit: "Runestone CSJava Units 1–10 (every Coding Practice exercise)",
-  status: "current",
+  status: "done",
   dates: "12/12",
   project: {
     name: "Big Review",
