@@ -3,6 +3,8 @@
 import { TRACES } from "@/content/traces";
 import type { Ticket, VizConfig } from "@/content/types";
 import { TraceViewer } from "@/components/knowledge/TraceViewer";
+import { ArrayAlgoViz } from "./ArrayAlgoViz";
+import { ArrayListViz } from "./ArrayListViz";
 import { ArrayMemoryViz } from "./ArrayMemoryViz";
 import { ConceptViz } from "./concepts/ConceptViz";
 import { FilterLab } from "./FilterLab";
@@ -20,6 +22,10 @@ export function renderViz(v: VizConfig, ticket: Ticket, files: Record<string, st
   switch (v.type) {
     case "array-memory":
       return <ArrayMemoryViz presets={v.presets} />;
+    case "array-list":
+      return <ArrayListViz />;
+    case "array-algo":
+      return <ArrayAlgoViz algorithms={v.algorithms} />;
     case "traversal":
       return <TraversalViz modes={v.modes} rows={v.rows} cols={v.cols} />;
     case "matrix-algo":

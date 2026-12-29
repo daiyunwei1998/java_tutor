@@ -77,6 +77,7 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
     else if (sidePanel.current?.isCollapsed()) sidePanel.current.expand();
   }, [layout.id, layout.v]);
   const sidePanel = useRef<ImperativePanelHandle>(null);
+  const lean = !!sprint.lean;
   const issuedTickets = useIssuedTickets(sprint);
   const pos = issuedTickets.findIndex((t) => t.id === ticket.id);
   const nextTicket = pos < 0 ? undefined : issuedTickets[pos + 1];
@@ -113,7 +114,8 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
         next.lastTest = { passed, total: tests.length || next.lastTest?.total || 0, at: new Date().toISOString() };
         const allPass = r.status === "completed" && tests.length > 0 && passed === tests.length;
         // A failed run never marks a task complete; a merged ticket stays merged.
-        if (t.status !== "merged") next.status = allPass ? "in_review" : "in_progress";
+        if (t.status !== "merged") next.status = allPass ? (lean ? "merged" : "in_review") : "in_progress";
+        if (lean && allPass) next.mergedAt = t.mergedAt ?? new Date().toISOString();
       }
       return next;
     });
@@ -150,6 +152,7 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
   const lessonBlocks = (blocks: LessonBlock[], showLeftover = true) => (
       <LessonBlocks
         blocks={blocks}
+        lean={lean}
         showLeftover={showLeftover}
         predictions={st.predictions}
         onPredict={(id, choice) => updateTicket(key, (t) => ({ ...t, predictions: { ...t.predictions, [id]: choice } }))}
@@ -173,8 +176,8 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
   const isLast = !!steps && step >= steps.length - 1;
   const stepLesson = cur && (
     <div className="pane-pad step-lesson" data-live-scope="lesson">
-      {step === 0 && briefing}
-      <h2 className="step-title"><span className="muted">Step {step + 1}.</span> {cur.title}</h2>
+      {step === 0 && !lean && briefing}
+      {!ticket.noCode && <h2 className="step-title"><span className="muted">Step {step + 1}.</span> {cur.title}</h2>}
       {lessonBlocks(cur.blocks, isLast)}
       {isLast ? tasksBox() : (
         <div className="step-next-row">
@@ -186,6 +189,17 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
 
   function tasksBox() {
     const lt = st.lastTest;
+    if (lean) {
+      if (ticket.noCode) return null;
+      return (
+        <div className="card lean-done">
+          <strong>{st.status === "merged" ? "✅ 這一關完成了" : lt ? `測試 ${lt.passed}/${lt.total}` : "還沒跑測試"}</strong>
+          {nextTicket && (!remote || remote.links) && (
+            <Link className={`btn${st.status === "merged" ? " primary" : ""}`} href={remote?.links ? remote.links.ticket(nextTicket.id) : `/sprints/${sprint.id}/tickets/${nextTicket.id}`}>下一關：{nextTicket.title} →</Link>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="card" style={{ marginTop: 18 }}>
         <div className="row" style={{ justifyContent: "space-between" }}>
@@ -214,6 +228,7 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
       files={files}
       onChangeFile={(path, content) => updateTicket(key, (t) => ({ ...t, files: { ...t.files, [path]: content } }))}
       onReset={() => updateTicket(key, (t) => ({ ...t, files: {} }))}
+      lean={lean}
       result={result}
       onResult={onResult}
       hintsShown={st.hintsShown}
@@ -232,7 +247,7 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
   const gamePortal = ticket.game && gameNode ? createPortal(<GameStage ticket={ticket} files={files} barExtra={fullBtn} />, gameNode) : null;
   const game = ticket.game && gameNode ? (gameFull ? <div className="pane-pad muted small">The game is open in full screen.</div> : <GameSlot node={gameNode} />) : null;
 
-  const stepNav = steps && (
+  const stepNav = steps && !ticket.noCode && (
     <nav className="step-nav" aria-label="Steps of this ticket">
       <button className="btn small" onClick={() => setStep(step - 1)} disabled={step === 0}>◀ Back</button>
       <ol>
@@ -283,22 +298,22 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
     <div className="ws" data-live-root>
       <div className="ws-head" data-live-scope="head">
         {!remote ? (
-          <Link href={`/sprints/${sprint.id}`} className="small">← Sprint {sprint.number} board</Link>
+          <Link href={`/sprints/${sprint.id}`} className="small">{lean ? "← 全部關卡" : `← Sprint ${sprint.number} board`}</Link>
         ) : remote.links ? (
           <Link href={remote.links.board} className="small">← {remote.links.boardLabel}</Link>
         ) : <span hidden />}
-        <span className="ticket-id">{ticket.id}</span>
+        {!lean && <span className="ticket-id">{ticket.id}</span>}
         {/* Placeholders keep the header's element order the same on the teacher's and the student's screen
             (the live pointer is placed by element position). */}
-        {store && !remote ? <StarButton ticketKey={key} starred={!!st.starred} label={ticket.id} /> : <span hidden />}
+        {store && !remote && !lean ? <StarButton ticketKey={key} starred={!!st.starred} label={ticket.id} /> : <span hidden />}
         <strong style={{ flex: 1, minWidth: 200 }}>{ticket.title}</strong>
-        <span className={`pill ${st.status}`}>{STATUS_LABEL[st.status]}</span>
-        <span className="small muted">{ticket.xp} XP</span>
+        {!lean && <span className={`pill ${st.status}`}>{STATUS_LABEL[st.status]}</span>}
+        {!lean && <span className="small muted">{ticket.xp} XP</span>}
         {!steps && <LayoutMenu layout={layout} onChange={setLayout} />}
       </div>
 
       <div className="ws-tabs" role="tablist" aria-label="Workspace">
-        {((game ? ["learn", "code", "game", "tasks"] : ["learn", "code", "tasks"]) as MobileTab[]).map((t) => (
+        {((ticket.noCode ? [] : lean ? ["learn", "code"] : game ? ["learn", "code", "game", "tasks"] : ["learn", "code", "tasks"]) as MobileTab[]).map((t) => (
           <button key={t} role="tab" className="btn small" aria-selected={mobileTab === t} onClick={() => setMobileTab(t)}>
             {{ learn: "📖 Learn", code: "⌨️ Code", game: "🎮 Game", tasks: "✅ Tasks" }[t]}
           </button>
