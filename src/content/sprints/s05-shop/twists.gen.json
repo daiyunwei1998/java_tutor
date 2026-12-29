@@ -1,0 +1,3104 @@
+{
+ "files": {
+  "SP-1": {
+   "TextLab.java": "public class TextLab {\n\n    public static int trips(int miles, int mpg, double gas, double money) {\n        double cost = (double) miles / mpg * gas;\n        return (int) (money / cost);\n    }\n\n    public static String fixName(String s) {\n        return s.substring(0, 1).toUpperCase() + s.substring(1).toLowerCase();\n    }\n\n    public static String plan(int temp, boolean homework, boolean ride, boolean walk) {\n        if (!homework || (!ride && !walk)) {\n            return \"stay home\";\n        }\n        if (temp < 30) {\n            return \"freezing\";\n        } else if (temp < 50) {\n            return \"cold\";\n        } else if (temp < 90) {\n            return \"nice\";\n        } else {\n            return \"hot\";\n        }\n    }\n\n    public static String countdown(int from, int step) {\n        String r = \"\";\n        for (int i = from; i >= 0; i -= step) {\n            if (i % 2 == 0) {\n                r += i + \" even\\n\";\n            } else {\n                r += i + \" odd\\n\";\n            }\n        }\n        return r;\n    }\n\n    public static String triangle(int n) {\n        String r = \"\";\n        for (int row = n; row >= 1; row--) {\n            for (int i = 1; i <= row; i++) {\n                r += row;\n            }\n            r += \"\\n\";\n        }\n        return r;\n    }\n\n    public static String shrink(String word) {\n        String r = \"\";\n        while (word.length() > 0) {\n            r += word + \"\\n\";\n            word = word.substring(0, word.length() - 1);\n        }\n        return r;\n    }\n\n    public static String replaceAll(String msg, String from, String to) {\n        int at = msg.indexOf(from);\n        while (at != -1) {\n            msg = msg.substring(0, at) + to + msg.substring(at + from.length());\n            at = msg.indexOf(from);\n        }\n        return msg;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(trips(300, 36, 2.5, 100));\n        System.out.println(fixName(\"aLEX\"));\n        System.out.println(plan(45, true, false, true));\n        System.out.print(countdown(10, 3));\n        System.out.print(triangle(4));\n        System.out.print(shrink(\"tea\"));\n        System.out.println(replaceAll(\"very very good\", \"very \", \"\"));\n    }\n}\n"
+  },
+  "SP-2": {
+   "ScoreBoard.java": "public class ScoreBoard {\n    private String name;\n    private int[] scores;\n    private int count;\n    private static int made = 0;\n\n    public ScoreBoard(String name, int size) {\n        this.name = name;\n        scores = new int[size];\n        count = 0;\n        made++;\n    }\n\n    public ScoreBoard(String name) {\n        this(name, 2);\n    }\n\n    public void add(int score) {\n        if (count == scores.length) {\n            int[] bigger = new int[scores.length * 2];\n            for (int i = 0; i < count; i++) {\n                bigger[i] = scores[i];\n            }\n            scores = bigger;\n        }\n        scores[count] = score;\n        count++;\n    }\n\n    public double average() {\n        if (count == 0) {\n            return 0;\n        }\n        int sum = 0;\n        for (int i = 0; i < count; i++) {\n            sum += scores[i];\n        }\n        return (double) sum / count;\n    }\n\n    public int rounded() {\n        return (int) (average() + 0.5);\n    }\n\n    public int sumAbove(int min) {\n        int sum = 0;\n        for (int i = 0; i < count; i++) {\n            if (scores[i] >= min) {\n                sum += scores[i];\n            }\n        }\n        return sum;\n    }\n\n    public String list(int start, int step) {\n        String r = \"\";\n        for (int i = start; i >= 0 && i < count; i += step) {\n            r += scores[i] + \" \";\n        }\n        return r;\n    }\n\n    public int lowestIndex(int from) {\n        int low = from;\n        for (int i = from + 1; i < count; i++) {\n            if (scores[i] < scores[low]) {\n                low = i;\n            }\n        }\n        return low;\n    }\n\n    public void sort() {\n        for (int i = 0; i < count - 1; i++) {\n            int low = lowestIndex(i);\n            int temp = scores[i];\n            scores[i] = scores[low];\n            scores[low] = temp;\n        }\n    }\n\n    public String getName() { return name; }\n    public int getCount() { return count; }\n    public static int getMade() { return made; }\n\n    public void setName(String name) {\n        if (name != null && name.length() > 0) {\n            this.name = name;\n        }\n    }\n\n    public boolean setScore(int i, int score) {\n        if (i < 0 || i >= count || score < 0 || score > 100) {\n            return false;\n        }\n        scores[i] = score;\n        return true;\n    }\n\n    public static int randomScore() {\n        return (int) (Math.random() * 101);\n    }\n\n    public String toString() { return name + \": \" + rounded(); }\n}\n"
+  },
+  "SP-3": {
+   "ScoreList.java": "import java.util.ArrayList;\n\npublic class ScoreList {\n    private ArrayList<Integer> scores;\n\n    public ScoreList(int[] start) {\n        scores = new ArrayList<Integer>();\n        for (int s : start) {\n            scores.add(s);\n        }\n    }\n\n    public int removeBelow(int min) {\n        int removed = 0;\n        for (int i = scores.size() - 1; i >= 0; i--) {\n            if (scores.get(i) < min) {\n                scores.remove(i);\n                removed++;\n            }\n        }\n        return removed;\n    }\n\n    public void rotate() {\n        if (scores.size() > 0) {\n            scores.add(scores.remove(0));\n        }\n    }\n\n    public void lowestToFront() {\n        int low = 0;\n        for (int i = 1; i < scores.size(); i++) {\n            if (scores.get(i) < scores.get(low)) {\n                low = i;\n            }\n        }\n        if (scores.size() > 0) {\n            scores.add(0, scores.remove(low));\n        }\n    }\n\n    public boolean replace(int oldScore, int newScore) {\n        for (int i = 0; i < scores.size(); i++) {\n            if (scores.get(i).equals(oldScore)) {\n                scores.set(i, newScore);\n                return true;\n            }\n        }\n        return false;\n    }\n\n    public void insertSorted(int score) {\n        int i = 0;\n        while (i < scores.size() && scores.get(i) < score) {\n            i++;\n        }\n        scores.add(i, score);\n    }\n\n    public ArrayList<Integer> backwards() {\n        ArrayList<Integer> r = new ArrayList<Integer>();\n        for (int s : scores) {\n            r.add(0, s);\n        }\n        return r;\n    }\n\n    public String toString() { return \"\" + scores; }\n}\n"
+  },
+  "SP-4": {
+   "Seats.java": "public class Seats {\n    private String[][] seats;\n\n    public Seats(int rows, int cols) {\n        seats = new String[rows][cols];\n    }\n\n    public Seats(String[][] start) {\n        seats = start;\n    }\n\n    public boolean sit(String name) {\n        for (int r = 0; r < seats.length; r++) {\n            for (int c = 0; c < seats[0].length; c++) {\n                if (seats[r][c] == null) {\n                    seats[r][c] = name;\n                    return true;\n                }\n            }\n        }\n        return false;\n    }\n\n    public String find(String name) {\n        for (int r = 0; r < seats.length; r++) {\n            for (int c = 0; c < seats[0].length; c++) {\n                if (name.equals(seats[r][c])) {\n                    return r + \",\" + c;\n                }\n            }\n        }\n        return \"none\";\n    }\n\n    public int inColumn(int col) {\n        int count = 0;\n        for (int r = 0; r < seats.length; r++) {\n            if (seats[r][col] != null) {\n                count++;\n            }\n        }\n        return count;\n    }\n\n    public int fullestRow() {\n        int best = 0;\n        int most = -1;\n        for (int r = 0; r < seats.length; r++) {\n            int count = 0;\n            for (String s : seats[r]) {\n                if (s != null) {\n                    count++;\n                }\n            }\n            if (count > most) {\n                most = count;\n                best = r;\n            }\n        }\n        return best;\n    }\n\n    public int rename(String oldName, String newName) {\n        int changed = 0;\n        for (int r = 0; r < seats.length; r++) {\n            for (int c = 0; c < seats[0].length; c++) {\n                if (oldName.equals(seats[r][c])) {\n                    seats[r][c] = newName;\n                    changed++;\n                }\n            }\n        }\n        return changed;\n    }\n\n    public String longestOnDiagonal() {\n        String longest = \"\";\n        for (int i = 0; i < seats.length && i < seats[0].length; i++) {\n            if (seats[i][i] != null && seats[i][i].length() > longest.length()) {\n                longest = seats[i][i];\n            }\n        }\n        return longest;\n    }\n}\n"
+  },
+  "SP-5": {
+   "BestOf.java": "public class BestOf extends ScoreBoard {\n    private int bonus;\n\n    public BestOf(String name, int size, int bonus) {\n        super(name, size);\n        this.bonus = bonus;\n    }\n\n    public BestOf(String name) {\n        this(name, 2, 0);\n    }\n\n    public void add(int score, int times) {\n        for (int i = 0; i < times; i++) {\n            add(score);\n        }\n    }\n\n    @Override\n    public double average() {\n        if (getCount() < 2) {\n            return super.average() + bonus;\n        }\n        double sum = super.average() * getCount() - lowest();\n        return sum / (getCount() - 1) + bonus;\n    }\n\n    @Override\n    public String toString() {\n        return super.toString() + \" (best)\";\n    }\n}\n",
+   "Contest.java": "import java.util.ArrayList;\n\npublic class Contest {\n\n    public static ScoreBoard winner(ArrayList<ScoreBoard> all) {\n        ScoreBoard best = all.get(0);\n        for (ScoreBoard b : all) {\n            if (b.compareTo(best) > 0) {\n                best = b;\n            }\n        }\n        return best;\n    }\n\n    public static int countBestOf(ArrayList<ScoreBoard> all) {\n        int count = 0;\n        for (ScoreBoard b : all) {\n            if (b instanceof BestOf) {\n                count++;\n            }\n        }\n        return count;\n    }\n\n    public static void main(String[] args) {\n        ArrayList<ScoreBoard> all = new ArrayList<ScoreBoard>();\n        ScoreBoard amy = new ScoreBoard(\"Amy\", 2);\n        BestOf bo = new BestOf(\"Bo\", 2, 0);\n        amy.add(90);\n        amy.add(60);\n        bo.add(90);\n        bo.add(60);\n        all.add(amy);\n        all.add(bo);\n        for (ScoreBoard b : all) {\n            System.out.println(b);\n        }\n        System.out.println(\"winner: \" + winner(all).getName());\n    }\n}\n",
+   "ScoreBoard.java": "public class ScoreBoard implements Comparable<ScoreBoard> {\n    private String name;\n    private int[] scores;\n    private int count;\n    private static int made = 0;\n\n    public ScoreBoard(String name, int size) {\n        this.name = name;\n        scores = new int[size];\n        count = 0;\n        made++;\n    }\n\n    public ScoreBoard(String name) {\n        this(name, 2);\n    }\n\n    public void add(int score) {\n        if (count == scores.length) {\n            int[] bigger = new int[scores.length * 2];\n            for (int i = 0; i < count; i++) {\n                bigger[i] = scores[i];\n            }\n            scores = bigger;\n        }\n        scores[count] = score;\n        count++;\n    }\n\n    public double average() {\n        if (count == 0) {\n            return 0;\n        }\n        int sum = 0;\n        for (int i = 0; i < count; i++) {\n            sum += scores[i];\n        }\n        return (double) sum / count;\n    }\n\n    public int rounded() {\n        return (int) (average() + 0.5);\n    }\n\n    public int lowestIndex(int from) {\n        int low = from;\n        for (int i = from + 1; i < count; i++) {\n            if (scores[i] < scores[low]) {\n                low = i;\n            }\n        }\n        return low;\n    }\n\n    public int lowest() { return scores[lowestIndex(0)]; }\n\n    public String getName() { return name; }\n    public int getCount() { return count; }\n    public static int getMade() { return made; }\n    public String toString() { return name + \": \" + rounded(); }\n\n    @Override\n    public boolean equals(Object o) {\n        if (!(o instanceof ScoreBoard)) {\n            return false;\n        }\n        ScoreBoard other = (ScoreBoard) o;\n        return name.equals(other.name) && rounded() == other.rounded();\n    }\n\n    public int compareTo(ScoreBoard other) {\n        return rounded() - other.rounded();\n    }\n}\n"
+  }
+ },
+ "twists": {
+  "sp1-cast-late": [
+   {
+    "title": "TextLab.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public static int trips(int miles, int mpg, double gas, double money) {",
+      "sig": true,
+      "vals": {
+       "miles": "300",
+       "mpg": "36",
+       "gas": "2.5",
+       "money": "100.0"
+      }
+     },
+     {
+      "text": "        double cost = (double) miles / mpg * gas;",
+      "k": "del",
+      "vals": {
+       "miles": "300",
+       "mpg": "36",
+       "gas": "2.5",
+       "money": "100.0"
+      }
+     },
+     {
+      "text": "        double cost = (double) (miles / mpg) * gas;",
+      "k": "add",
+      "vals": {
+       "miles": "300",
+       "mpg": "36",
+       "gas": "2.5",
+       "money": "100.0"
+      }
+     },
+     {
+      "text": "        return (int) (money / cost);"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "miles": "300",
+     "mpg": "36",
+     "gas": "2.5",
+     "money": "100.0",
+     "cost": "20.833333333333336"
+    }
+   }
+  ],
+  "sp1-no-paren": [
+   {
+    "title": "TextLab.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public static int trips(int miles, int mpg, double gas, double money) {",
+      "sig": true,
+      "vals": {
+       "miles": "300",
+       "mpg": "36",
+       "gas": "2.5",
+       "money": "100.0"
+      }
+     },
+     {
+      "text": "        double cost = (double) miles / mpg * gas;"
+     },
+     {
+      "text": "        return (int) (money / cost);",
+      "k": "del",
+      "vals": {
+       "miles": "300",
+       "mpg": "36",
+       "gas": "2.5",
+       "money": "100.0",
+       "cost": "20.833333333333336"
+      }
+     },
+     {
+      "text": "        return (int) money / cost;",
+      "k": "add",
+      "vals": {
+       "miles": "300",
+       "mpg": "36",
+       "gas": "2.5",
+       "money": "100.0",
+       "cost": "20.833333333333336"
+      }
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "miles": "300",
+     "mpg": "36",
+     "gas": "2.5",
+     "money": "100.0",
+     "cost": "20.833333333333336"
+    }
+   }
+  ],
+  "sp1-immutable": [
+   {
+    "title": "TextLab.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public static String fixName(String s) {",
+      "sig": true,
+      "vals": {
+       "s": "\"aLEX\""
+      }
+     },
+     {
+      "text": "        return s.substring(0, 1).toUpperCase() + s.substring(1).toLowerCase();",
+      "k": "del",
+      "vals": {
+       "s": "\"aLEX\""
+      }
+     },
+     {
+      "text": "        s.substring(0, 1).toUpperCase();",
+      "k": "add",
+      "vals": {
+       "s": "\"aLEX\""
+      }
+     },
+     {
+      "text": "        s.substring(1).toLowerCase();",
+      "k": "add",
+      "vals": {
+       "s": "\"aLEX\""
+      }
+     },
+     {
+      "text": "        return s;",
+      "k": "add",
+      "vals": {
+       "s": "\"aLEX\""
+      }
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "s": "\"aLEX\""
+    }
+   }
+  ],
+  "sp1-demorgan": [
+   {
+    "title": "TextLab.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public static String plan(int temp, boolean homework, boolean ride, boolean walk) {",
+      "sig": true,
+      "vals": {
+       "temp": "45",
+       "homework": "true",
+       "ride": "false",
+       "walk": "true"
+      }
+     },
+     {
+      "text": "        if (!homework || (!ride && !walk)) {",
+      "k": "del",
+      "vals": {
+       "temp": "45",
+       "homework": "true",
+       "ride": "false",
+       "walk": "true"
+      }
+     },
+     {
+      "text": "        if (!homework || !(ride && walk)) {",
+      "k": "add",
+      "vals": {
+       "temp": "45",
+       "homework": "true",
+       "ride": "false",
+       "walk": "true"
+      }
+     },
+     {
+      "text": "            return \"stay home\";"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        if (temp < 30) {"
+     },
+     {
+      "text": "            return \"freezing\";"
+     },
+     {
+      "text": "        } else if (temp < 50) {"
+     },
+     {
+      "text": "            return \"cold\";"
+     },
+     {
+      "text": "        } else if (temp < 90) {"
+     },
+     {
+      "text": "            return \"nice\";"
+     },
+     {
+      "text": "        } else {"
+     },
+     {
+      "text": "            return \"hot\";"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "temp": "45",
+     "homework": "true",
+     "ride": "false",
+     "walk": "true"
+    }
+   }
+  ],
+  "sp1-ifs": [
+   {
+    "title": "TextLab.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public static String plan(int temp, boolean homework, boolean ride, boolean walk) {",
+      "sig": true,
+      "vals": {
+       "temp": "95",
+       "homework": "true",
+       "ride": "true",
+       "walk": "true"
+      }
+     },
+     {
+      "text": "        if (!homework || (!ride && !walk)) {"
+     },
+     {
+      "text": "            return \"stay home\";"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        if (temp < 30) {"
+     },
+     {
+      "text": "            return \"freezing\";"
+     },
+     {
+      "text": "        } else if (temp < 50) {",
+      "k": "del",
+      "vals": {
+       "temp": "95",
+       "homework": "true",
+       "ride": "true",
+       "walk": "true"
+      }
+     },
+     {
+      "text": "        }",
+      "k": "add",
+      "vals": {
+       "temp": "95",
+       "homework": "true",
+       "ride": "true",
+       "walk": "true"
+      }
+     },
+     {
+      "text": "        if (temp > 0) {",
+      "k": "add",
+      "vals": {
+       "temp": "95",
+       "homework": "true",
+       "ride": "true",
+       "walk": "true"
+      }
+     },
+     {
+      "text": "            return \"cold\";"
+     },
+     {
+      "text": "        } else if (temp < 90) {"
+     },
+     {
+      "text": "            return \"nice\";"
+     },
+     {
+      "text": "        } else {"
+     },
+     {
+      "text": "            return \"hot\";"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "temp": "95",
+     "homework": "true",
+     "ride": "true",
+     "walk": "true"
+    }
+   }
+  ],
+  "sp1-bound": [
+   {
+    "title": "TextLab.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public static String countdown(int from, int step) {",
+      "sig": true,
+      "vals": {
+       "from": "4",
+       "step": "2"
+      }
+     },
+     {
+      "text": "        String r = \"\";"
+     },
+     {
+      "text": "        for (int i = from; i >= 0; i -= step) {",
+      "k": "del",
+      "vals": {
+       "from": "4",
+       "step": "2",
+       "r": "\"\""
+      }
+     },
+     {
+      "text": "        for (int i = from; i > 0; i -= step) {",
+      "k": "add",
+      "vals": {
+       "from": "4",
+       "step": "2",
+       "r": "\"\""
+      }
+     },
+     {
+      "text": "            if (i % 2 == 0) {"
+     },
+     {
+      "text": "                r += i + \" even\\n\";"
+     },
+     {
+      "text": "            } else {"
+     },
+     {
+      "text": "                r += i + \" odd\\n\";"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return r;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "from": "4",
+     "step": "2",
+     "r": "\"\" → \"4 even\\n\" → \"4 even\\n2 even\\n\" → \"4 even\\n2 even\\n0 even\\n\"",
+     "i": "4 → 2 → 0 → -2"
+    }
+   }
+  ],
+  "sp1-inner": [
+   {
+    "title": "TextLab.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public static String triangle(int n) {",
+      "sig": true,
+      "vals": {
+       "n": "3"
+      }
+     },
+     {
+      "text": "        String r = \"\";"
+     },
+     {
+      "text": "        for (int row = n; row >= 1; row--) {"
+     },
+     {
+      "text": "            for (int i = 1; i <= row; i++) {",
+      "k": "del",
+      "vals": {
+       "n": "3",
+       "r": "\"\"",
+       "row": "3"
+      }
+     },
+     {
+      "text": "            for (int i = 1; i <= n; i++) {",
+      "k": "add",
+      "vals": {
+       "n": "3",
+       "r": "\"\"",
+       "row": "3"
+      }
+     },
+     {
+      "text": "                r += row;"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "            r += \"\\n\";"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return r;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "n": "3",
+     "r": "\"\" → \"3\" → \"33\" → … → \"333\\n22\\n1\\n\"",
+     "row": "3 → 2 → 1 → 0",
+     "i": "1 → 2 → 3 → … → 2"
+    }
+   }
+  ],
+  "sp1-scope": [
+   {
+    "title": "TextLab.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public static String shrink(String word) {",
+      "sig": true,
+      "vals": {
+       "word": "\"tea\""
+      }
+     },
+     {
+      "text": "        String r = \"\";",
+      "k": "del",
+      "vals": {
+       "word": "\"tea\""
+      }
+     },
+     {
+      "text": "        while (word.length() > 0) {",
+      "k": "del",
+      "vals": {
+       "word": "\"tea\""
+      }
+     },
+     {
+      "text": "        while (word.length() > 0) {",
+      "k": "add",
+      "vals": {
+       "word": "\"tea\""
+      }
+     },
+     {
+      "text": "            String r = \"\";",
+      "k": "add",
+      "vals": {
+       "word": "\"tea\""
+      }
+     },
+     {
+      "text": "            r += word + \"\\n\";"
+     },
+     {
+      "text": "            word = word.substring(0, word.length() - 1);"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return r;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "word": "\"tea\" → \"te\" → \"t\" → \"\"",
+     "r": "\"\" → \"tea\\n\" → \"tea\\nte\\n\" → \"tea\\nte\\nt\\n\""
+    }
+   }
+  ],
+  "sp2-shadow": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public ScoreBoard(String name, int size) {",
+      "sig": true,
+      "vals": {
+       "name": "\"Amy\"",
+       "size": "2"
+      }
+     },
+     {
+      "text": "        this.name = name;"
+     },
+     {
+      "text": "        scores = new int[size];",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "null",
+       "this.count": "0",
+       "name": "\"Amy\"",
+       "size": "2"
+      }
+     },
+     {
+      "text": "        int[] scores = new int[size];",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "null",
+       "this.count": "0",
+       "name": "\"Amy\"",
+       "size": "2"
+      }
+     },
+     {
+      "text": "        count = 0;"
+     },
+     {
+      "text": "        made++;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "null → \"Amy\"",
+     "this.scores": "null → [0, 0]",
+     "this.count": "0",
+     "name": "\"Amy\"",
+     "size": "2"
+    }
+   },
+   {
+    "title": "ScoreBoard.java",
+    "lines": [
+     {
+      "text": "    public void add(int score) {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0",
+       "score": "90"
+      }
+     },
+     {
+      "text": "        if (count == scores.length) {"
+     },
+     {
+      "text": "            int[] bigger = new int[scores.length * 2];"
+     },
+     {
+      "text": "            for (int i = 0; i < count; i++) {"
+     },
+     {
+      "text": "                bigger[i] = scores[i];"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "            scores = bigger;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        scores[count] = score;"
+     },
+     {
+      "text": "        count++;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[0, 0] → [90, 0]",
+     "this.count": "0",
+     "score": "90"
+    }
+   }
+  ],
+  "sp2-this": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public ScoreBoard(String name, int size) {",
+      "sig": true,
+      "vals": {
+       "name": "\"Amy\"",
+       "size": "2"
+      }
+     },
+     {
+      "text": "        this.name = name;",
+      "k": "del",
+      "vals": {
+       "this.name": "null",
+       "this.scores": "null",
+       "this.count": "0",
+       "name": "\"Amy\"",
+       "size": "2"
+      }
+     },
+     {
+      "text": "        name = name;",
+      "k": "add",
+      "vals": {
+       "this.name": "null",
+       "this.scores": "null",
+       "this.count": "0",
+       "name": "\"Amy\"",
+       "size": "2"
+      }
+     },
+     {
+      "text": "        scores = new int[size];"
+     },
+     {
+      "text": "        count = 0;"
+     },
+     {
+      "text": "        made++;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "null → \"Amy\"",
+     "this.scores": "null → [0, 0]",
+     "this.count": "0",
+     "name": "\"Amy\"",
+     "size": "2"
+    }
+   },
+   {
+    "title": "ScoreBoard.java",
+    "lines": [
+     {
+      "text": "    public String getName() { return name; }",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0"
+      }
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[0, 0]",
+     "this.count": "0"
+    }
+   }
+  ],
+  "sp2-getter": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public String getName() { return name; }",
+      "k": "del",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0"
+      }
+     },
+     {
+      "text": "    public String getName() { System.out.println(name); }",
+      "k": "add",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0"
+      }
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[0, 0]",
+     "this.count": "0"
+    }
+   }
+  ],
+  "sp2-setter": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public boolean setScore(int i, int score) {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[80, 0, 0, 0]",
+       "this.count": "1",
+       "i": "3",
+       "score": "90"
+      }
+     },
+     {
+      "text": "        if (i < 0 || i >= count || score < 0 || score > 100) {",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[80, 0, 0, 0]",
+       "this.count": "1",
+       "i": "3",
+       "score": "90"
+      }
+     },
+     {
+      "text": "        if (i < 0 || i >= scores.length || score < 0 || score > 100) {",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[80, 0, 0, 0]",
+       "this.count": "1",
+       "i": "3",
+       "score": "90"
+      }
+     },
+     {
+      "text": "            return false;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        scores[i] = score;"
+     },
+     {
+      "text": "        return true;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[80, 0, 0, 0]",
+     "this.count": "1",
+     "i": "3",
+     "score": "90"
+    }
+   }
+  ],
+  "sp2-forget": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public void add(int score) {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[0]",
+       "this.count": "0",
+       "score": "90"
+      }
+     },
+     {
+      "text": "        if (count == scores.length) {"
+     },
+     {
+      "text": "            int[] bigger = new int[scores.length * 2];"
+     },
+     {
+      "text": "            for (int i = 0; i < count; i++) {"
+     },
+     {
+      "text": "                bigger[i] = scores[i];"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "            scores = bigger;",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90]",
+       "this.count": "1",
+       "score": "85",
+       "bigger": "[90, 0]"
+      }
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        scores[count] = score;"
+     },
+     {
+      "text": "        count++;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[0] → [90] → [90, 0] → [90, 85]",
+     "this.count": "0 → 1",
+     "score": "90 → 85",
+     "bigger": "[0, 0] → [90, 0]",
+     "i": "0 → 1"
+    }
+   }
+  ],
+  "sp2-scope": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public void add(int score) {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[0]",
+       "this.count": "0",
+       "score": "90"
+      }
+     },
+     {
+      "text": "        if (count == scores.length) {"
+     },
+     {
+      "text": "            int[] bigger = new int[scores.length * 2];"
+     },
+     {
+      "text": "            for (int i = 0; i < count; i++) {"
+     },
+     {
+      "text": "                bigger[i] = scores[i];"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "            scores = bigger;",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90]",
+       "this.count": "1",
+       "score": "85",
+       "bigger": "[90, 0]"
+      }
+     },
+     {
+      "text": "        }",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90]",
+       "this.count": "1",
+       "score": "85",
+       "bigger": "[90, 0]"
+      }
+     },
+     {
+      "text": "        }",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90]",
+       "this.count": "1",
+       "score": "85",
+       "bigger": "[90, 0]"
+      }
+     },
+     {
+      "text": "        scores = bigger;",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90]",
+       "this.count": "1",
+       "score": "85",
+       "bigger": "[90, 0]"
+      }
+     },
+     {
+      "text": "        scores[count] = score;"
+     },
+     {
+      "text": "        count++;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[0] → [90] → [90, 0] → [90, 85]",
+     "this.count": "0 → 1",
+     "score": "90 → 85",
+     "bigger": "[0, 0] → [90, 0]",
+     "i": "0 → 1"
+    }
+   }
+  ],
+  "sp2-sum-scope": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public double average() {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90, 85]",
+       "this.count": "2"
+      }
+     },
+     {
+      "text": "        if (count == 0) {"
+     },
+     {
+      "text": "            return 0;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        int sum = 0;",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90, 85]",
+       "this.count": "2"
+      }
+     },
+     {
+      "text": "        for (int i = 0; i < count; i++) {",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90, 85]",
+       "this.count": "2"
+      }
+     },
+     {
+      "text": "        for (int i = 0; i < count; i++) {",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90, 85]",
+       "this.count": "2"
+      }
+     },
+     {
+      "text": "            int sum = 0;",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90, 85]",
+       "this.count": "2"
+      }
+     },
+     {
+      "text": "            sum += scores[i];"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return (double) sum / count;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[90, 85]",
+     "this.count": "2",
+     "sum": "0 → 90 → 175",
+     "i": "0 → 1 → 2"
+    }
+   }
+  ],
+  "sp2-cast": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public double average() {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90, 85, 84]",
+       "this.count": "3"
+      }
+     },
+     {
+      "text": "        if (count == 0) {"
+     },
+     {
+      "text": "            return 0;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        int sum = 0;"
+     },
+     {
+      "text": "        for (int i = 0; i < count; i++) {"
+     },
+     {
+      "text": "            sum += scores[i];"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return (double) sum / count;",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90, 85, 84]",
+       "this.count": "3",
+       "sum": "259"
+      }
+     },
+     {
+      "text": "        return sum / count;",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[90, 85, 84]",
+       "this.count": "3",
+       "sum": "259"
+      }
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[90, 85, 84]",
+     "this.count": "3",
+     "sum": "0 → 90 → 175 → 259",
+     "i": "0 → 1 → 2 → 3"
+    }
+   }
+  ],
+  "sp2-length": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public double average() {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[80, 80, 0, 0]",
+       "this.count": "2"
+      }
+     },
+     {
+      "text": "        if (count == 0) {"
+     },
+     {
+      "text": "            return 0;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        int sum = 0;"
+     },
+     {
+      "text": "        for (int i = 0; i < count; i++) {"
+     },
+     {
+      "text": "            sum += scores[i];"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return (double) sum / count;",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[80, 80, 0, 0]",
+       "this.count": "2",
+       "sum": "160"
+      }
+     },
+     {
+      "text": "        return (double) sum / scores.length;",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[80, 80, 0, 0]",
+       "this.count": "2",
+       "sum": "160"
+      }
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[80, 80, 0, 0]",
+     "this.count": "2",
+     "sum": "0 → 80 → 160",
+     "i": "0 → 1 → 2"
+    }
+   }
+  ],
+  "sp2-min": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public int lowestIndex(int from) {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[1, 3, 2]",
+       "this.count": "3",
+       "from": "0"
+      }
+     },
+     {
+      "text": "        int low = from;",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[1, 3, 2]",
+       "this.count": "3",
+       "from": "0"
+      }
+     },
+     {
+      "text": "        int low = 0;",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[1, 3, 2]",
+       "this.count": "3",
+       "from": "0"
+      }
+     },
+     {
+      "text": "        for (int i = from + 1; i < count; i++) {"
+     },
+     {
+      "text": "            if (scores[i] < scores[low]) {"
+     },
+     {
+      "text": "                low = i;"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return low;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[1, 3, 2]",
+     "this.count": "3",
+     "from": "0 → 1",
+     "low": "0 → 1 → 2",
+     "i": "1 → 2 → 3 → 2 → 3"
+    }
+   },
+   {
+    "title": "ScoreBoard.java",
+    "lines": [
+     {
+      "text": "    public void sort() {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[1, 3, 2]",
+       "this.count": "3"
+      }
+     },
+     {
+      "text": "        for (int i = 0; i < count - 1; i++) {"
+     },
+     {
+      "text": "            int low = lowestIndex(i);"
+     },
+     {
+      "text": "            int temp = scores[i];"
+     },
+     {
+      "text": "            scores[i] = scores[low];"
+     },
+     {
+      "text": "            scores[low] = temp;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[1, 3, 2] → [1, 2, 2] → [1, 2, 3]",
+     "this.count": "3",
+     "i": "0 → 1 → 2",
+     "low": "0 → 2",
+     "temp": "1 → 3"
+    }
+   }
+  ],
+  "sp2-swap": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public void sort() {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[6, 1]",
+       "this.count": "2"
+      }
+     },
+     {
+      "text": "        for (int i = 0; i < count - 1; i++) {"
+     },
+     {
+      "text": "            int low = lowestIndex(i);"
+     },
+     {
+      "text": "            int temp = scores[i];"
+     },
+     {
+      "text": "            scores[i] = scores[low];"
+     },
+     {
+      "text": "            scores[low] = temp;",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[1, 1]",
+       "this.count": "2",
+       "i": "0",
+       "low": "1",
+       "temp": "6"
+      }
+     },
+     {
+      "text": "            scores[low] = scores[i];",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Amy\"",
+       "this.scores": "[1, 1]",
+       "this.count": "2",
+       "i": "0",
+       "low": "1",
+       "temp": "6"
+      }
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Amy\"",
+     "this.scores": "[6, 1] → [1, 1] → [1, 6]",
+     "this.count": "2",
+     "i": "0 → 1",
+     "low": "1",
+     "temp": "6"
+    }
+   }
+  ],
+  "sp2-static": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    private int count;",
+      "k": "del"
+     },
+     {
+      "text": "    private static int count;",
+      "k": "add"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "lines": [
+     {
+      "text": "    public void add(int score) {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"A\"",
+       "this.scores": "[0, 0, 0, 0, 0]",
+       "this.count": "0",
+       "score": "9"
+      }
+     },
+     {
+      "text": "        if (count == scores.length) {"
+     },
+     {
+      "text": "            int[] bigger = new int[scores.length * 2];"
+     },
+     {
+      "text": "            for (int i = 0; i < count; i++) {"
+     },
+     {
+      "text": "                bigger[i] = scores[i];"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "            scores = bigger;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        scores[count] = score;"
+     },
+     {
+      "text": "        count++;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"A\" → \"B\"",
+     "this.scores": "[0, 0, 0, 0, 0] → [9, 0, 0, 0, 0] → [9, 9, 0, 0, 0] → [0, 0, 0, 0, 0] → [1, 0, 0, 0, 0]",
+     "this.count": "0 → 1 → 0",
+     "score": "9 → 1"
+    }
+   }
+  ],
+  "sp3-no-new": [
+   {
+    "title": "ScoreList.java 的欄位",
+    "lines": [
+     {
+      "text": "    private ArrayList<Integer> scores;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreList.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public ScoreList(int[] start) {",
+      "sig": true,
+      "vals": {
+       "start": "[1]"
+      }
+     },
+     {
+      "text": "        scores = new ArrayList<Integer>();",
+      "k": "del",
+      "vals": {
+       "this.scores": "null",
+       "start": "[1]"
+      }
+     },
+     {
+      "text": "        for (int s : start) {"
+     },
+     {
+      "text": "            scores.add(s);"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.scores": "null → []",
+     "start": "[1]",
+     "s": "1"
+    }
+   }
+  ],
+  "sp3-forward": [
+   {
+    "title": "ScoreList.java 的欄位",
+    "lines": [
+     {
+      "text": "    private ArrayList<Integer> scores;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreList.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public int removeBelow(int min) {",
+      "sig": true,
+      "vals": {
+       "this.scores": "[70, 40, 30, 90]",
+       "min": "60"
+      }
+     },
+     {
+      "text": "        int removed = 0;"
+     },
+     {
+      "text": "        for (int i = scores.size() - 1; i >= 0; i--) {",
+      "k": "del",
+      "vals": {
+       "this.scores": "[70, 40, 30, 90]",
+       "min": "60",
+       "removed": "0"
+      }
+     },
+     {
+      "text": "        for (int i = 0; i < scores.size(); i++) {",
+      "k": "add",
+      "vals": {
+       "this.scores": "[70, 40, 30, 90]",
+       "min": "60",
+       "removed": "0"
+      }
+     },
+     {
+      "text": "            if (scores.get(i) < min) {"
+     },
+     {
+      "text": "                scores.remove(i);"
+     },
+     {
+      "text": "                removed++;"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return removed;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.scores": "[70, 40, 30, 90] → [70, 40, 90] → [70, 90]",
+     "min": "60",
+     "removed": "0 → 1 → 2",
+     "i": "3 → 2 → 1 → 0 → -1"
+    }
+   }
+  ],
+  "sp3-eq": [
+   {
+    "title": "ScoreList.java 的欄位",
+    "lines": [
+     {
+      "text": "    private ArrayList<Integer> scores;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreList.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public boolean replace(int oldScore, int newScore) {",
+      "sig": true,
+      "vals": {
+       "this.scores": "[2000]",
+       "oldScore": "2000",
+       "newScore": "5"
+      }
+     },
+     {
+      "text": "        for (int i = 0; i < scores.size(); i++) {"
+     },
+     {
+      "text": "            if (scores.get(i).equals(oldScore)) {",
+      "k": "del",
+      "vals": {
+       "this.scores": "[2000]",
+       "oldScore": "2000",
+       "newScore": "5",
+       "i": "0"
+      }
+     },
+     {
+      "text": "            if (scores.get(i) == Integer.valueOf(oldScore)) {",
+      "k": "add",
+      "vals": {
+       "this.scores": "[2000]",
+       "oldScore": "2000",
+       "newScore": "5",
+       "i": "0"
+      }
+     },
+     {
+      "text": "                scores.set(i, newScore);"
+     },
+     {
+      "text": "                return true;"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return false;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.scores": "[2000] → [5]",
+     "oldScore": "2000",
+     "newScore": "5",
+     "i": "0"
+    }
+   }
+  ],
+  "sp3-set-add": [
+   {
+    "title": "ScoreList.java 的欄位",
+    "lines": [
+     {
+      "text": "    private ArrayList<Integer> scores;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreList.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public boolean replace(int oldScore, int newScore) {",
+      "sig": true,
+      "vals": {
+       "this.scores": "[1, 2]",
+       "oldScore": "2",
+       "newScore": "9"
+      }
+     },
+     {
+      "text": "        for (int i = 0; i < scores.size(); i++) {"
+     },
+     {
+      "text": "            if (scores.get(i).equals(oldScore)) {"
+     },
+     {
+      "text": "                scores.set(i, newScore);",
+      "k": "del",
+      "vals": {
+       "this.scores": "[1, 2]",
+       "oldScore": "2",
+       "newScore": "9",
+       "i": "1"
+      }
+     },
+     {
+      "text": "                scores.add(i, newScore);",
+      "k": "add",
+      "vals": {
+       "this.scores": "[1, 2]",
+       "oldScore": "2",
+       "newScore": "9",
+       "i": "1"
+      }
+     },
+     {
+      "text": "                return true;"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return false;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.scores": "[1, 2] → [1, 9]",
+     "oldScore": "2",
+     "newScore": "9",
+     "i": "0 → 1"
+    }
+   }
+  ],
+  "sp3-order": [
+   {
+    "title": "ScoreList.java 的欄位",
+    "lines": [
+     {
+      "text": "    private ArrayList<Integer> scores;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreList.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public void insertSorted(int score) {",
+      "sig": true,
+      "vals": {
+       "this.scores": "[10]",
+       "score": "40"
+      }
+     },
+     {
+      "text": "        int i = 0;"
+     },
+     {
+      "text": "        while (i < scores.size() && scores.get(i) < score) {",
+      "k": "del",
+      "vals": {
+       "this.scores": "[10]",
+       "score": "40",
+       "i": "0"
+      }
+     },
+     {
+      "text": "        while (scores.get(i) < score && i < scores.size()) {",
+      "k": "add",
+      "vals": {
+       "this.scores": "[10]",
+       "score": "40",
+       "i": "0"
+      }
+     },
+     {
+      "text": "            i++;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        scores.add(i, score);"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.scores": "[10]",
+     "score": "40",
+     "i": "0 → 1"
+    }
+   }
+  ],
+  "sp3-each": [
+   {
+    "title": "ScoreList.java 的欄位",
+    "lines": [
+     {
+      "text": "    private ArrayList<Integer> scores;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreList.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public ArrayList<Integer> backwards() {",
+      "sig": true,
+      "vals": {
+       "this.scores": "[1, 2, 3]"
+      }
+     },
+     {
+      "text": "        ArrayList<Integer> r = new ArrayList<Integer>();"
+     },
+     {
+      "text": "        for (int s : scores) {"
+     },
+     {
+      "text": "            r.add(0, s);",
+      "k": "del",
+      "vals": {
+       "this.scores": "[1, 2, 3]",
+       "r": "[]",
+       "s": "1"
+      }
+     },
+     {
+      "text": "            r.add(s);",
+      "k": "add",
+      "vals": {
+       "this.scores": "[1, 2, 3]",
+       "r": "[]",
+       "s": "1"
+      }
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return r;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.scores": "[1, 2, 3]",
+     "r": "[] → [1] → [2, 1] → [3, 2, 1]",
+     "s": "1 → 2 → 3"
+    }
+   }
+  ],
+  "sp3-int": [
+   {
+    "title": "ScoreList.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    private ArrayList<Integer> scores;",
+      "k": "del"
+     },
+     {
+      "text": "    private ArrayList<int> scores;",
+      "k": "add"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreList.java",
+    "lines": [
+     {
+      "text": "    public ScoreList(int[] start) {",
+      "sig": true,
+      "vals": {
+       "start": "[70, 40]"
+      }
+     },
+     {
+      "text": "        scores = new ArrayList<Integer>();"
+     },
+     {
+      "text": "        for (int s : start) {"
+     },
+     {
+      "text": "            scores.add(s);"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.scores": "null → [] → [70]",
+     "start": "[70, 40]",
+     "s": "70 → 40"
+    }
+   }
+  ],
+  "sp4-null": [
+   {
+    "title": "Seats.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String[][] seats;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "Seats.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public String find(String name) {",
+      "sig": true,
+      "vals": {
+       "this.seats": "[[null, null]]",
+       "name": "\"Amy\""
+      }
+     },
+     {
+      "text": "        for (int r = 0; r < seats.length; r++) {"
+     },
+     {
+      "text": "            for (int c = 0; c < seats[0].length; c++) {"
+     },
+     {
+      "text": "                if (name.equals(seats[r][c])) {",
+      "k": "del",
+      "vals": {
+       "this.seats": "[[null, null]]",
+       "name": "\"Amy\"",
+       "r": "0",
+       "c": "0"
+      }
+     },
+     {
+      "text": "                if (seats[r][c].equals(name)) {",
+      "k": "add",
+      "vals": {
+       "this.seats": "[[null, null]]",
+       "name": "\"Amy\"",
+       "r": "0",
+       "c": "0"
+      }
+     },
+     {
+      "text": "                    return r + \",\" + c;"
+     },
+     {
+      "text": "                }"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return \"none\";"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.seats": "[[null, null]]",
+     "name": "\"Amy\"",
+     "r": "0 → 1",
+     "c": "0 → 1 → 2"
+    }
+   }
+  ],
+  "sp4-bounds": [
+   {
+    "title": "Seats.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String[][] seats;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "Seats.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public int rename(String oldName, String newName) {",
+      "sig": true,
+      "vals": {
+       "this.seats": "[[null, null, null], [null, null, null]]",
+       "oldName": "\"A\"",
+       "newName": "\"B\""
+      }
+     },
+     {
+      "text": "        int changed = 0;"
+     },
+     {
+      "text": "        for (int r = 0; r < seats.length; r++) {",
+      "k": "del",
+      "vals": {
+       "this.seats": "[[null, null, null], [null, null, null]]",
+       "oldName": "\"A\"",
+       "newName": "\"B\"",
+       "changed": "0"
+      }
+     },
+     {
+      "text": "            for (int c = 0; c < seats[0].length; c++) {",
+      "k": "del",
+      "vals": {
+       "this.seats": "[[null, null, null], [null, null, null]]",
+       "oldName": "\"A\"",
+       "newName": "\"B\"",
+       "changed": "0"
+      }
+     },
+     {
+      "text": "        for (int r = 0; r < seats[0].length; r++) {",
+      "k": "add",
+      "vals": {
+       "this.seats": "[[null, null, null], [null, null, null]]",
+       "oldName": "\"A\"",
+       "newName": "\"B\"",
+       "changed": "0"
+      }
+     },
+     {
+      "text": "            for (int c = 0; c < seats.length; c++) {",
+      "k": "add",
+      "vals": {
+       "this.seats": "[[null, null, null], [null, null, null]]",
+       "oldName": "\"A\"",
+       "newName": "\"B\"",
+       "changed": "0"
+      }
+     },
+     {
+      "text": "                if (oldName.equals(seats[r][c])) {"
+     },
+     {
+      "text": "                    seats[r][c] = newName;"
+     },
+     {
+      "text": "                    changed++;"
+     },
+     {
+      "text": "                }"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return changed;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.seats": "[[null, null, null], [null, null, null]]",
+     "oldName": "\"A\"",
+     "newName": "\"B\"",
+     "changed": "0",
+     "r": "0 → 1 → 2",
+     "c": "0 → 1 → 2 → … → 3"
+    }
+   }
+  ],
+  "sp4-reset": [
+   {
+    "title": "Seats.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String[][] seats;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "Seats.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public int fullestRow() {",
+      "sig": true,
+      "vals": {
+       "this.seats": "[[\"A\", \"B\"], [\"C\", null]]"
+      }
+     },
+     {
+      "text": "        int best = 0;"
+     },
+     {
+      "text": "        int most = -1;"
+     },
+     {
+      "text": "        for (int r = 0; r < seats.length; r++) {",
+      "k": "del",
+      "vals": {
+       "this.seats": "[[\"A\", \"B\"], [\"C\", null]]",
+       "best": "0",
+       "most": "-1"
+      }
+     },
+     {
+      "text": "            int count = 0;",
+      "k": "del",
+      "vals": {
+       "this.seats": "[[\"A\", \"B\"], [\"C\", null]]",
+       "best": "0",
+       "most": "-1"
+      }
+     },
+     {
+      "text": "        int count = 0;",
+      "k": "add",
+      "vals": {
+       "this.seats": "[[\"A\", \"B\"], [\"C\", null]]",
+       "best": "0",
+       "most": "-1"
+      }
+     },
+     {
+      "text": "        for (int r = 0; r < seats.length; r++) {",
+      "k": "add",
+      "vals": {
+       "this.seats": "[[\"A\", \"B\"], [\"C\", null]]",
+       "best": "0",
+       "most": "-1"
+      }
+     },
+     {
+      "text": "            for (String s : seats[r]) {"
+     },
+     {
+      "text": "                if (s != null) {"
+     },
+     {
+      "text": "                    count++;"
+     },
+     {
+      "text": "                }"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "            if (count > most) {"
+     },
+     {
+      "text": "                most = count;"
+     },
+     {
+      "text": "                best = r;"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return best;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.seats": "[[\"A\", \"B\"], [\"C\", null]]",
+     "best": "0",
+     "most": "-1 → 2",
+     "r": "0 → 1 → 2",
+     "count": "0 → 1 → 2 → 0 → 1",
+     "s": "\"A\" → \"B\" → \"C\" → null"
+    }
+   }
+  ],
+  "sp4-return": [
+   {
+    "title": "Seats.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String[][] seats;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "Seats.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public boolean sit(String name) {",
+      "sig": true,
+      "vals": {
+       "this.seats": "[[null, null]]",
+       "name": "\"A\""
+      }
+     },
+     {
+      "text": "        for (int r = 0; r < seats.length; r++) {"
+     },
+     {
+      "text": "            for (int c = 0; c < seats[0].length; c++) {"
+     },
+     {
+      "text": "                if (seats[r][c] == null) {"
+     },
+     {
+      "text": "                    seats[r][c] = name;"
+     },
+     {
+      "text": "                    return true;"
+     },
+     {
+      "text": "                }"
+     },
+     {
+      "text": "                return false;",
+      "k": "add",
+      "vals": {
+       "this.seats": "[[null, null]]",
+       "name": "\"A\""
+      }
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return false;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.seats": "[[null, null]] → [[\"A\", null]] → [[\"A\", \"B\"]]",
+     "name": "\"A\" → \"B\"",
+     "r": "0",
+     "c": "0 → 1"
+    }
+   }
+  ],
+  "sp4-each": [
+   {
+    "title": "Seats.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String[][] seats;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "Seats.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public int fullestRow() {",
+      "sig": true,
+      "vals": {
+       "this.seats": "[[\"A\", null], [\"B\", \"C\"]]"
+      }
+     },
+     {
+      "text": "        int best = 0;"
+     },
+     {
+      "text": "        int most = -1;"
+     },
+     {
+      "text": "        for (int r = 0; r < seats.length; r++) {"
+     },
+     {
+      "text": "            int count = 0;"
+     },
+     {
+      "text": "            for (String s : seats[r]) {",
+      "k": "del",
+      "vals": {
+       "this.seats": "[[\"A\", null], [\"B\", \"C\"]]",
+       "best": "0",
+       "most": "-1",
+       "r": "0",
+       "count": "0"
+      }
+     },
+     {
+      "text": "            for (String s : seats) {",
+      "k": "add",
+      "vals": {
+       "this.seats": "[[\"A\", null], [\"B\", \"C\"]]",
+       "best": "0",
+       "most": "-1",
+       "r": "0",
+       "count": "0"
+      }
+     },
+     {
+      "text": "                if (s != null) {"
+     },
+     {
+      "text": "                    count++;"
+     },
+     {
+      "text": "                }"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "            if (count > most) {"
+     },
+     {
+      "text": "                most = count;"
+     },
+     {
+      "text": "                best = r;"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return best;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.seats": "[[\"A\", null], [\"B\", \"C\"]]",
+     "best": "0 → 1",
+     "most": "-1 → 1 → 2",
+     "r": "0 → 1 → 2",
+     "count": "0 → 1 → 0 → 1 → 2",
+     "s": "\"A\" → null → \"B\" → \"C\""
+    }
+   }
+  ],
+  "sp5-no-super": [
+   {
+    "title": "BestOf.java 的欄位",
+    "lines": [
+     {
+      "text": "    private int bonus;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "BestOf.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public BestOf(String name, int size, int bonus) {",
+      "sig": true,
+      "vals": {
+       "name": "\"Bo\"",
+       "size": "2",
+       "bonus": "5"
+      }
+     },
+     {
+      "text": "        super(name, size);",
+      "k": "del",
+      "vals": {
+       "name": "\"Bo\"",
+       "size": "2",
+       "bonus": "5"
+      }
+     },
+     {
+      "text": "        this.bonus = bonus;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Bo\"",
+     "this.scores": "[0, 0]",
+     "this.count": "0",
+     "this.bonus": "0",
+     "name": "\"Bo\"",
+     "size": "2",
+     "bonus": "5"
+    }
+   },
+   {
+    "title": "ScoreBoard.java",
+    "lines": [
+     {
+      "text": "    public ScoreBoard(String name, int size) {",
+      "sig": true,
+      "vals": {
+       "name": "\"Bo\"",
+       "size": "2"
+      }
+     },
+     {
+      "text": "        this.name = name;"
+     },
+     {
+      "text": "        scores = new int[size];"
+     },
+     {
+      "text": "        count = 0;"
+     },
+     {
+      "text": "        made++;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "null → \"Bo\"",
+     "this.scores": "null → [0, 0]",
+     "this.count": "0",
+     "this.bonus": "0",
+     "name": "\"Bo\"",
+     "size": "2"
+    }
+   }
+  ],
+  "sp5-private": [
+   {
+    "title": "BestOf.java 的欄位",
+    "lines": [
+     {
+      "text": "    private int bonus;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "BestOf.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    @Override"
+     },
+     {
+      "text": "    public double average() {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[70, 0]",
+       "this.count": "1",
+       "this.bonus": "5"
+      }
+     },
+     {
+      "text": "        if (getCount() < 2) {",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[70, 0]",
+       "this.count": "1",
+       "this.bonus": "5"
+      }
+     },
+     {
+      "text": "        if (count < 2) {",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[70, 0]",
+       "this.count": "1",
+       "this.bonus": "5"
+      }
+     },
+     {
+      "text": "            return super.average() + bonus;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        double sum = super.average() * getCount() - lowest();"
+     },
+     {
+      "text": "        return sum / (getCount() - 1) + bonus;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Bo\"",
+     "this.scores": "[70, 0]",
+     "this.count": "1",
+     "this.bonus": "5"
+    }
+   }
+  ],
+  "sp5-overload": [
+   {
+    "title": "BestOf.java 的欄位",
+    "lines": [
+     {
+      "text": "    private int bonus;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "BestOf.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    @Override",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[90, 60]",
+       "this.count": "2",
+       "this.bonus": "0"
+      }
+     },
+     {
+      "text": "    public double average() {",
+      "k": "del",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[90, 60]",
+       "this.count": "2",
+       "this.bonus": "0"
+      }
+     },
+     {
+      "text": "    public double average(int x) {",
+      "k": "add",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[90, 60]",
+       "this.count": "2",
+       "this.bonus": "0"
+      }
+     },
+     {
+      "text": "        if (getCount() < 2) {"
+     },
+     {
+      "text": "            return super.average() + bonus;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        double sum = super.average() * getCount() - lowest();"
+     },
+     {
+      "text": "        return sum / (getCount() - 1) + bonus;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Bo\"",
+     "this.scores": "[90, 60]",
+     "this.count": "2",
+     "this.bonus": "0",
+     "sum": "90.0"
+    }
+   },
+   {
+    "title": "ScoreBoard.java",
+    "lines": [
+     {
+      "text": "    public double average() {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[90, 60]",
+       "this.count": "2",
+       "this.bonus": "0"
+      }
+     },
+     {
+      "text": "        if (count == 0) {"
+     },
+     {
+      "text": "            return 0;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        int sum = 0;"
+     },
+     {
+      "text": "        for (int i = 0; i < count; i++) {"
+     },
+     {
+      "text": "            sum += scores[i];"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return (double) sum / count;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Bo\"",
+     "this.scores": "[90, 60]",
+     "this.count": "2",
+     "this.bonus": "0",
+     "sum": "0 → 90 → 150",
+     "i": "0 → 1 → 2"
+    }
+   },
+   {
+    "title": "ScoreBoard.java",
+    "lines": [
+     {
+      "text": "    public int rounded() {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[90, 60]",
+       "this.count": "2",
+       "this.bonus": "0"
+      }
+     },
+     {
+      "text": "        return (int) (average() + 0.5);"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Bo\"",
+     "this.scores": "[90, 60]",
+     "this.count": "2",
+     "this.bonus": "0"
+    }
+   }
+  ],
+  "sp5-forever": [
+   {
+    "title": "BestOf.java 的欄位",
+    "lines": [
+     {
+      "text": "    private int bonus;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "BestOf.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    @Override"
+     },
+     {
+      "text": "    public String toString() {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0",
+       "this.bonus": "0"
+      }
+     },
+     {
+      "text": "        return super.toString() + \" (best)\";",
+      "k": "del",
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0",
+       "this.bonus": "0"
+      }
+     },
+     {
+      "text": "        return toString() + \" (best)\";",
+      "k": "add",
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0",
+       "this.bonus": "0"
+      }
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"Bo\"",
+     "this.scores": "[0, 0]",
+     "this.count": "0",
+     "this.bonus": "0"
+    }
+   },
+   {
+    "title": "ScoreBoard.java",
+    "lines": [
+     {
+      "text": "    public String toString() { return name + \": \" + rounded(); }",
+      "sig": true,
+      "vals": {
+       "this.name": "\"Bo\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0",
+       "this.bonus": "0"
+      }
+     }
+    ],
+    "all": {
+     "this.name": "\"Bo\"",
+     "this.scores": "[0, 0]",
+     "this.count": "0",
+     "this.bonus": "0"
+    }
+   }
+  ],
+  "sp5-equals": [
+   {
+    "title": "ScoreBoard.java 的欄位",
+    "lines": [
+     {
+      "text": "    private String name;"
+     },
+     {
+      "text": "    private int[] scores;"
+     },
+     {
+      "text": "    private int count;"
+     },
+     {
+      "text": "    private static int made = 0;"
+     }
+    ],
+    "all": {}
+   },
+   {
+    "title": "ScoreBoard.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    @Override",
+      "k": "del",
+      "vals": {
+       "this.name": "\"A\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0",
+       "o": "一個 ScoreBoard"
+      }
+     },
+     {
+      "text": "    public boolean equals(Object o) {",
+      "k": "del",
+      "sig": true,
+      "vals": {
+       "this.name": "\"A\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0",
+       "o": "一個 ScoreBoard"
+      }
+     },
+     {
+      "text": "    public boolean equals(ScoreBoard o) {",
+      "k": "add",
+      "sig": true,
+      "vals": {
+       "this.name": "\"A\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0",
+       "o": "一個 ScoreBoard"
+      }
+     },
+     {
+      "text": "        if (!(o instanceof ScoreBoard)) {"
+     },
+     {
+      "text": "            return false;"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        ScoreBoard other = (ScoreBoard) o;"
+     },
+     {
+      "text": "        return name.equals(other.name) && rounded() == other.rounded();"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"A\"",
+     "this.scores": "[0, 0]",
+     "this.count": "0",
+     "o": "一個 ScoreBoard",
+     "other": "一個 ScoreBoard"
+    }
+   }
+  ],
+  "sp5-tie": [
+   {
+    "title": "Contest.java",
+    "main": true,
+    "lines": [
+     {
+      "text": "    public static ScoreBoard winner(ArrayList<ScoreBoard> all) {",
+      "sig": true,
+      "vals": {
+       "all": "[一個 ScoreBoard, 一個 ScoreBoard]"
+      }
+     },
+     {
+      "text": "        ScoreBoard best = all.get(0);"
+     },
+     {
+      "text": "        for (ScoreBoard b : all) {"
+     },
+     {
+      "text": "            if (b.compareTo(best) > 0) {",
+      "k": "del",
+      "vals": {
+       "all": "[一個 ScoreBoard, 一個 ScoreBoard]",
+       "best": "一個 ScoreBoard",
+       "b": "一個 ScoreBoard"
+      }
+     },
+     {
+      "text": "            if (b.compareTo(best) >= 0) {",
+      "k": "add",
+      "vals": {
+       "all": "[一個 ScoreBoard, 一個 ScoreBoard]",
+       "best": "一個 ScoreBoard",
+       "b": "一個 ScoreBoard"
+      }
+     },
+     {
+      "text": "                best = b;"
+     },
+     {
+      "text": "            }"
+     },
+     {
+      "text": "        }"
+     },
+     {
+      "text": "        return best;"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "all": "[一個 ScoreBoard, 一個 ScoreBoard]",
+     "best": "一個 ScoreBoard",
+     "b": "一個 ScoreBoard"
+    }
+   },
+   {
+    "title": "ScoreBoard.java",
+    "lines": [
+     {
+      "text": "    public int compareTo(ScoreBoard other) {",
+      "sig": true,
+      "vals": {
+       "this.name": "\"A\"",
+       "this.scores": "[0, 0]",
+       "this.count": "0",
+       "other": "一個 ScoreBoard"
+      }
+     },
+     {
+      "text": "        return rounded() - other.rounded();"
+     },
+     {
+      "text": "    }"
+     }
+    ],
+    "all": {
+     "this.name": "\"A\" → \"B\"",
+     "this.scores": "[0, 0]",
+     "this.count": "0",
+     "other": "一個 ScoreBoard"
+    }
+   }
+  ]
+ }
+}
