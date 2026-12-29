@@ -1,30 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSprint } from "@/content/registry";
 import { CHEAT_CARDS, CHEAT_GROUPS, type CheatCard } from "@/content/sprints/s05-shop/cheatsheet";
 import { cardKey, cardState, type CardState, cheatProgress, encodeCard, type LessonMistake, lessonMistakes, needsReview } from "@/lib/cheatsheet";
 import { useStore } from "@/lib/progress";
+import { CHAPTER_LOOK, CheatPoster } from "./CheatPoster";
 import { Inline, normalize } from "./FillTable";
 import { useLiveSync, useRemoteTicket } from "./live/LiveContext";
 import { Markdown } from "./Markdown";
 
 const SPRINT = "shop";
-type View = { tab: "all" | "review"; group: number; open: string[]; drafts: Record<string, string> };
+/** sel = the open line; help = its explanation is showing; wrong = the last answer that was not right. */
+type View = { tab: "all" | "review"; sel: string | null; draft: string; wrong: string; help: boolean };
 
 /**
- * The whole course as a puzzle: fill a piece correctly and it locks into place; click it for an example and the
- * reason. "忘記了" goes straight to the explanation. Wrong or forgotten pieces, plus wrong answers from the
- * lessons, collect on the review tab until the student passes them again.
+ * The whole course on one sheet. An unfilled line shows a question and a gap; a right answer locks it into its
+ * finished form; open it for an example and the reason. "忘記了" goes straight to the explanation. Wrong or
+ * forgotten lines, plus wrong answers from the problems, collect on the review tab until the student gets them right.
  */
 export function CheatSheet({ answers, onAnswer }: { answers: Record<string, string>; onAnswer: (id: string, text: string) => void }) {
   const store = useStore();
   const remote = useRemoteTicket();
-  const [v, setV] = useState<View>({ tab: "all", group: 0, open: [], drafts: {} });
+  const [v, setV] = useState<View>({ tab: "all", sel: null, draft: "", wrong: "", help: false });
   useLiveSync("cheat", v, setV);
 
-  // The student's browser knows their lesson answers; the teacher's copy receives the list.
+  // The student's browser knows their answers in the problems; the teacher's copy receives the list.
   const [mistakes, setMistakes] = useState<LessonMistake[]>([]);
   useLiveSync("cheat-mistakes", mistakes, setMistakes);
   useEffect(() => {
@@ -32,74 +34,72 @@ export function CheatSheet({ answers, onAnswer }: { answers: Record<string, stri
   }, [store, remote]);
 
   const p = cheatProgress(answers);
+  // Only the lines' own entries matter to the sheet, so typing elsewhere does not redraw it.
+  const code = CHEAT_CARDS.map((c) => answers[cardKey(c.id)] ?? "").join("|");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const states = useMemo(() => Object.fromEntries(CHEAT_CARDS.map((c) => [c.id, cardState(answers, c.id)])), [code]);
   const openMistakes = mistakes.filter((m) => answers[`cs:done:${m.key}`] !== "1");
-  const review = CHEAT_CARDS.filter((c) => needsReview(cardState(answers, c.id)));
-  const save = (id: string, s: CardState) => onAnswer(cardKey(id), encodeCard(s));
-  const retry = (id: string, extra: Partial<View> = {}) => {
-    save(id, { ...cardState(answers, id), locked: false, retest: true });
-    setV((x) => ({ ...x, ...extra, open: x.open.filter((o) => o !== id), drafts: { ...x.drafts, [id]: "" } }));
-  };
-  const toggle = (id: string, on?: boolean) =>
-    setV((x) => ({ ...x, open: (on ?? !x.open.includes(id)) ? [...x.open.filter((o) => o !== id), id] : x.open.filter((o) => o !== id) }));
-
-  const piece = (c: CheatCard) => {
-    const s = cardState(answers, c.id);
-    return (
-      <Piece
-        key={c.id}
-        c={c}
-        s={s}
-        open={v.open.includes(c.id)}
-        draft={v.drafts[c.id] ?? ""}
-        onDraft={(t) => setV((x) => ({ ...x, drafts: { ...x.drafts, [c.id]: t } }))}
-        onTry={(t) => {
-          const ok = c.a.some((a) => normalize(a) === normalize(t));
-          save(c.id, !ok ? { ...s, miss: s.miss + 1, retest: false } : s.retest ? { locked: true, miss: 0, forgot: false, retest: false } : { ...s, locked: true });
-          if (ok) toggle(c.id, false);
-          return ok;
-        }}
-        onForgot={() => {
-          save(c.id, { ...s, forgot: true, retest: false });
-          toggle(c.id, true);
-        }}
-        onToggle={() => toggle(c.id)}
-        onRetry={() => retry(c.id)}
-      />
-    );
-  };
-
-  const inGroup = CHEAT_CARDS.filter((c) => c.g === v.group + 1);
-  const groupLocked = (g: number) => CHEAT_CARDS.filter((c) => c.g === g + 1 && cardState(answers, c.id).locked).length;
-  const groupTotal = (g: number) => CHEAT_CARDS.filter((c) => c.g === g + 1).length;
+  const review = CHEAT_CARDS.filter((c) => needsReview(states[c.id]));
   const reviewCount = review.length + openMistakes.length;
+  const save = (id: string, s: CardState) => onAnswer(cardKey(id), encodeCard(s));
+
+  const select = useCallback((id: string | null) => setV((x) => ({ ...x, tab: "all", sel: id, draft: "", wrong: "", help: false })), []);
+  const retry = (id: string) => {
+    save(id, { ...states[id], locked: false, retest: true });
+    select(id);
+  };
+  const card = CHEAT_CARDS.find((c) => c.id === v.sel);
+  /** The next unfilled line: the rest of this chapter first, then the other chapters in order. */
+  const next = useMemo(() => {
+    if (!card) return undefined;
+    const order = [...CHEAT_CARDS].sort((a, b) => a.g - b.g);
+    const at = order.indexOf(card);
+    return [...order.slice(at + 1), ...order.slice(0, at)].find((c) => !states[c.id].locked);
+  }, [card, states]);
+  const attempt = (c: CheatCard, text: string) => {
+    if (!text.trim()) return;
+    const s = states[c.id];
+    const ok = c.a.some((a) => normalize(a) === normalize(text));
+    save(c.id, !ok ? { ...s, miss: s.miss + 1, retest: false } : s.retest ? { locked: true, miss: 0, forgot: false, retest: false } : { ...s, locked: true });
+    setV((x) => ({ ...x, wrong: ok ? "" : text, help: ok ? false : x.help }));
+  };
 
   return (
     <div className="cheat">
       <div className="cheat-top">
-        <h1>考點拼圖</h1>
-        <div className="row" role="tablist" aria-label="考點拼圖">
-          <button role="tab" aria-selected={v.tab === "all"} className={`btn${v.tab === "all" ? " primary" : ""}`} onClick={() => setV({ ...v, tab: "all" })}>全部 {p.locked}/{p.total}</button>
+        <h1>Unit 1–10 Cheatsheet</h1>
+        <div className="cheat-bar" role="img" aria-label={`填好 ${p.locked} 條，共 ${p.total} 條`}><span style={{ width: `${(p.locked / p.total) * 100}%` }} /></div>
+        <div className="row" role="tablist" aria-label="Cheatsheet">
+          <button role="tab" aria-selected={v.tab === "all"} className={`btn${v.tab === "all" ? " primary" : ""}`} onClick={() => setV({ ...v, tab: "all" })}>整張 {p.locked}/{p.total}</button>
           <button role="tab" aria-selected={v.tab === "review"} className={`btn${v.tab === "review" ? " primary" : ""}`} onClick={() => setV({ ...v, tab: "review" })}>要複習 {reviewCount}</button>
         </div>
       </div>
 
       {v.tab === "all" ? (
-        <>
-          <p className="muted">填對就會嵌進去，不能再改。點嵌好的拼圖可以看例子。想不起來就按「忘記了」。</p>
-          <div className="cheat-groups">
-            {CHEAT_GROUPS.map((g, i) => (
-              <button key={g} className={`btn small${i === v.group ? " primary" : ""}`} aria-pressed={i === v.group} onClick={() => setV({ ...v, group: i })}>
-                {groupLocked(i) === groupTotal(i) ? "✓ " : ""}{g} <span className="small">{groupLocked(i)}/{groupTotal(i)}</span>
-              </button>
-            ))}
-          </div>
-          <div className="cheat-grid">{inGroup.map(piece)}</div>
-          {v.group < CHEAT_GROUPS.length - 1 && (
-            <div className="step-next-row"><button className="btn" onClick={() => setV({ ...v, group: v.group + 1 })}>下一組：{CHEAT_GROUPS[v.group + 1]} →</button></div>
+        <div className="cheat-main">
+          <CheatPoster states={states} selected={v.sel} onSelect={select} />
+          {card && (
+            <LineCard
+              key={card.id}
+              c={card}
+              s={states[card.id]}
+              v={v}
+              onDraft={(draft) => setV((x) => ({ ...x, draft, wrong: "" }))}
+              onTry={(t) => attempt(card, t)}
+              onHelp={(help) => {
+                if (help) save(card.id, { ...states[card.id], forgot: true, retest: false });
+                setV((x) => ({ ...x, help }));
+              }}
+              onRetry={() => retry(card.id)}
+              onNext={next ? () => select(next.id) : undefined}
+              onClose={() => select(null)}
+            />
           )}
-        </>
-      ) : reviewCount === 0 ? (
-        <p className="muted">目前沒有要複習的。填錯、按「忘記了」，或各關答錯的題目，都會自動整理到這裡。</p>
+        </div>
+      ) : (
+        <div className="cheat-list" data-live-scroll="cheat-list">
+          {reviewCount === 0 ? (
+        <p className="muted">目前沒有要複習的。填錯、按「忘記了」，或各題答錯的題目，都會自動整理到這裡。</p>
       ) : (
         <>
           {review.length > 0 && (
@@ -113,7 +113,7 @@ export function CheatSheet({ answers, onAnswer }: { answers: Record<string, stri
                     <h3>{g}</h3>
                     <div className="cheat-review">
                       {list.map((c) => {
-                        const s = cardState(answers, c.id);
+                        const s = states[c.id];
                         return (
                           <div key={c.id} className="cheat-row">
                             <div className="row" style={{ justifyContent: "space-between" }}>
@@ -122,7 +122,7 @@ export function CheatSheet({ answers, onAnswer }: { answers: Record<string, stri
                             </div>
                             <PieceCode c={c} filled />
                             <Explain c={c} />
-                            <button className="btn small" onClick={() => retry(c.id, { tab: "all", group: c.g - 1 })}>再考一次</button>
+                            <button className="btn small" onClick={() => retry(c.id)}>再考一次</button>
                           </div>
                         );
                       })}
@@ -134,7 +134,7 @@ export function CheatSheet({ answers, onAnswer }: { answers: Record<string, stri
           )}
           {openMistakes.length > 0 && (
             <>
-              <h2>各關答錯的題目（{openMistakes.length}）</h2>
+              <h2>各題答錯的題目（{openMistakes.length}）</h2>
               <div className="cheat-review">
                 {openMistakes.map((m) => (
                   <div key={m.key} className="cheat-row">
@@ -152,6 +152,8 @@ export function CheatSheet({ answers, onAnswer }: { answers: Record<string, stri
             </>
           )}
         </>
+      )}
+        </div>
       )}
     </div>
   );
@@ -173,7 +175,7 @@ function Explain({ c }: { c: CheatCard }) {
   return (
     <div className="cheat-explain">
       <Markdown>{c.why}</Markdown>
-      <div className="small muted">例子{needsCup ? "（Cup、HotCup 是第 6、10 關寫的）" : ""}</div>
+      <div className="small muted">例子{needsCup ? "（Cup 是有 flavor 和 ml 的 class，HotCup 多一個 temp）" : ""}</div>
       <pre className="console" style={{ color: "var(--text)" }}>{c.decl ? `${c.decl}\n\n${c.ex}` : c.ex}</pre>
       <div className="small muted">結果</div>
       <pre className="console" style={{ color: "var(--text)" }}>{c.err === "compile" ? "不能編譯" : c.err ? `執行時出錯：${c.err}` : c.out}</pre>
@@ -181,60 +183,62 @@ function Explain({ c }: { c: CheatCard }) {
   );
 }
 
-function Piece({ c, s, open, draft, onDraft, onTry, onForgot, onToggle, onRetry }: {
+/** The open line: the question and its gap, or the finished line with its example and reason. */
+function LineCard({ c, s, v, onDraft, onTry, onHelp, onRetry, onNext, onClose }: {
   c: CheatCard;
   s: CardState;
-  open: boolean;
-  draft: string;
+  v: View;
   onDraft: (t: string) => void;
-  onTry: (t: string) => boolean;
-  onForgot: () => void;
-  onToggle: () => void;
+  onTry: (t: string) => void;
+  onHelp: (on: boolean) => void;
   onRetry: () => void;
+  onNext?: () => void;
+  onClose: () => void;
 }) {
-  const [wrong, setWrong] = useState("");
-  const [snap, setSnap] = useState(false);
+  const look = CHAPTER_LOOK[c.g - 1];
+  const nextBtn = useRef<HTMLButtonElement>(null);
   const wasLocked = useRef(s.locked);
   useEffect(() => {
-    if (s.locked && !wasLocked.current) setSnap(true);
-    if (!s.locked) setSnap(false);
+    if (s.locked && !wasLocked.current) nextBtn.current?.focus(); // Enter goes on to the next line
     wasLocked.current = s.locked;
   }, [s.locked]);
-
-  const attempt = (t: string) => {
-    if (!t.trim()) return;
-    setWrong(onTry(t) ? "" : t);
-  };
-
-  if (s.locked) {
-    return (
-      <div className={`piece locked${snap ? " snap" : ""}${open ? " open" : ""}`}>
-        <button className="piece-face" onClick={onToggle} aria-expanded={open}>
-          <span className="piece-ask"><Inline text={c.ask} /></span>
-          <PieceCode c={c} filled />
-          <span className="small">{open ? "收起 ▲" : "看例子 ▼"}</span>
-        </button>
-        {open && <><Explain c={c} /><button className="btn small ghost" onClick={onRetry}>拿下來再考一次</button></>}
-      </div>
-    );
-  }
   return (
-    <div className={`piece${open ? " open" : ""}`}>
-      <span className="piece-ask"><Inline text={c.ask} /></span>
-      <PieceCode c={c} filled={false} />
-      {c.opts ? (
-        <div className="row">{c.opts.map((o) => <button key={o} className="btn small" onClick={() => attempt(o)}>{o}</button>)}</div>
-      ) : (
-        <form className="row" onSubmit={(e) => { e.preventDefault(); attempt(draft); }}>
-          <input type="text" value={draft} onChange={(e) => { onDraft(e.target.value); setWrong(""); }} aria-label={`填空：${c.ask}`} spellCheck={false} autoCapitalize="none" autoComplete="off" />
-          <button className="btn small primary" type="submit" disabled={!draft.trim()}>嵌進去</button>
-        </form>
-      )}
-      <div className="row">
-        <button className="btn small ghost" onClick={open ? onToggle : onForgot}>{open ? "收起說明" : "忘記了"}</button>
-        {wrong && <span className="small piece-wrong" role="status">「{wrong}」嵌不進去，再試一次</span>}
+    <aside className="pcard" aria-label={c.ask} style={{ "--on": look.on, "--off": look.off, "--deep": look.deep } as React.CSSProperties} data-live-scroll="pcard">
+      <header>
+        <span>{look.icon} {CHEAT_GROUPS[c.g - 1]}</span>
+        <button onClick={onClose} aria-label="關閉">✕</button>
+      </header>
+      <div className="pcard-body">
+        <h2><Inline text={c.ask} /></h2>
+        <PieceCode c={c} filled={s.locked} />
+        {s.locked ? (
+          <>
+            <p className="pcard-ok">✓ {c.note}</p>
+            <Explain c={c} />
+            <div className="row">
+              {onNext && <button ref={nextBtn} className="btn primary" onClick={onNext}>下一條 →</button>}
+              <button className="btn ghost" onClick={onRetry}>再考一次</button>
+            </div>
+          </>
+        ) : (
+          <>
+            {c.opts ? (
+              <div className="row">{c.opts.map((o) => <button key={o} className="btn" onClick={() => onTry(o)}>{o}</button>)}</div>
+            ) : (
+              <form className="row" onSubmit={(e) => { e.preventDefault(); onTry(v.draft); }}>
+                <input type="text" autoFocus value={v.draft} onChange={(e) => onDraft(e.target.value)} aria-label="填這一格" placeholder="? 要填什麼" spellCheck={false} autoCapitalize="none" autoComplete="off" />
+                <button className="btn primary" type="submit" disabled={!v.draft.trim()}>填進去</button>
+              </form>
+            )}
+            {v.wrong && <p className="piece-wrong" role="status">「{v.wrong}」不對，再想一下</p>}
+            <div className="row">
+              <button className="btn ghost" onClick={() => onHelp(!v.help)}>{v.help ? "收起說明" : "忘記了，看說明"}</button>
+              {onNext && <button className="btn ghost" onClick={onNext}>先跳過</button>}
+            </div>
+            {v.help && <><p>答案：<code>{c.a[0]}</code>。看完收起來，自己填一次。</p><Explain c={c} /></>}
+          </>
+        )}
       </div>
-      {open && <><div className="small">答案：<code>{c.a[0]}</code>。看完收起來，自己填一次。</div><Explain c={c} /></>}
-    </div>
+    </aside>
   );
 }

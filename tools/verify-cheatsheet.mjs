@@ -14,7 +14,7 @@ for (const c of CHEAT_CARDS) {
   ids.add(c.id);
   if (!c.code.includes("▢")) fail("no gap in code");
   if (c.opts && !c.opts.includes(c.a[0])) fail("answer not in options");
-  const isMethod = c.decl?.startsWith("static ");
+  const isMethod = /^(\/\*\*.*\*\/\s*)?static /.test(c.decl ?? "");
   const src = `import java.util.*;\n${CHEAT_PRELUDE}\n${c.decl && !isMethod ? c.decl : ""}\npublic class Main {\n${isMethod ? c.decl : ""}\npublic static void main(String[] args) {\n${c.ex}\n}\n}\n`;
   const dir = join(base, c.id);
   mkdirSync(dir, { recursive: true });

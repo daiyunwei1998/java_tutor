@@ -1,75 +1,97 @@
 import { Tracer, type Trace } from "@/lib/trace";
 
-/** One class, two objects, then an alias: lesson 6. */
-const cupObjects = (() => {
-  const t = new Tracer(`
-class Cup {
-    String flavor;
-    int ml;
-    Cup(String flavor, int ml) {
-        this.flavor = flavor;
-        this.ml = ml;
+const CLASS = `
+class Board {
+    String name;
+    int[] scores;
+    int count;
+    Board(String name, int size) {
+        this.name = name;
+        scores = new int[size];
     }
-    void drink(int n) { ml -= n; }
+    void add(int score) {
+        scores[count] = score;
+        count++;
+    }
 }
 // main:
-Cup a = new Cup("tea", 300);
-Cup b = new Cup("milk", 200);
-a.drink(100);
-Cup c = a;
-c.drink(50);
-`);
+Board a = new Board("Amy", 2);
+a.add(90);
+Board[] all = new Board[2];
+all[0] = a;
+`;
+
+/** Two kinds of `new`: an object, and an array. */
+const boardNew = (() => {
+  const t = new Tracer(CLASS);
   t.call("main");
-  t.step(0, "上面的 `class Cup` 只是**模板**。右邊還沒有任何杯子。");
-  const a = t.newObject("Cup", { flavor: null, ml: 0 });
-  t.step(11, "`new` 照著模板做出一個杯子。欄位先是 `null` 和 0。");
-  t.call("Cup(flavor, ml)", { this: a, flavor: '"tea"', ml: 300 }).step(4, "接著跑 constructor。`this` 指向剛做好的杯子，`flavor` 和 `ml` 是傳進來的值。");
-  t.setField(a, "flavor", '"tea"').step(5, "左邊 `this.flavor` 是杯子的欄位，右邊 `flavor` 是參數。");
-  t.setField(a, "ml", 300).step(6, "同樣的，把 300 存進杯子。");
-  t.ret().set("a", a).step(11, "constructor 結束，參數不見了，杯子還在。`a` 存的是**箭頭**，不是杯子本身。");
-  const b = t.newObject("Cup", { flavor: '"milk"', ml: 200 });
-  t.set("b", b).step(12, "再 `new` 一次，就是另一個杯子，有自己的 `flavor` 和 `ml`。", {
-    ask: { q: "下一行是 a.drink(100)。b 的 ml 會變嗎？", options: ["會", "不會"], answer: 1, explain: "點的左邊是 a，只改 a 指向的杯子。" },
+  t.step(0, "`class` 只是模板。右邊還沒有任何物件。");
+  const a = t.newObject("Board", { name: null, scores: null, count: 0 });
+  t.step(15, "`new Board` 先做出物件。欄位是預設值：`null`、`null`、0。**還沒有陣列。**");
+  t.call("Board(name, size)", { this: a, name: '"Amy"', size: 2 }).step(5, "跑 constructor。`this` 是剛做好的物件，`name` 和 `size` 是參數。");
+  t.setField(a, "name", '"Amy"').step(6, "左邊 `this.name` 是欄位，右邊 `name` 是參數。", {
+    ask: { q: "下一行 scores = new int[size]; 誰會變？", options: ["做出一個新的區域變數", "欄位 scores 指向新的陣列"], answer: 1, explain: "前面沒有寫型別，所以是改原本的欄位。" },
   });
-  t.setField(a, "ml", 200).step(13, "點的左邊是誰，就改誰。`a` 剩 200，`b` 沒變。", {
-    ask: { q: "下一行是 Cup c = a; 之後總共有幾個杯子？", options: ["2 個", "3 個"], answer: 0, explain: "沒有 new，就沒有新杯子。" },
+  const arr = t.newArray("int", [0, 0]);
+  t.setField(a, "scores", arr).step(7, "`new int[2]` 做出一個有 2 格的陣列，欄位 `scores` 指向它。格子一開始是 0。");
+  t.ret().set("a", a).step(15, "constructor 結束，參數不見了。物件和陣列還在，因為 `a` 找得到它們。");
+  t.call("a.add(score)", { this: a, score: 90 });
+  t.setItem(arr, 0, 90).step(10, "`scores[count]`：`count` 是 0，所以放進第 0 格。");
+  t.setField(a, "count", 1).ret().step(11, "`count` 變成 1，下一個分數會放第 1 格。", {
+    ask: { q: "下一行 new Board[2] 會做出幾個 Board？", options: ["0 個", "2 個"], answer: 0, explain: "只做出 2 個格子，每格都是 null。" },
   });
-  t.set("c", a).step(14, "沒有 `new`，只是多一個箭頭。`a` 和 `c` 指向同一個杯子。", {
-    ask: { q: "執行 c.drink(50) 後，a.ml 是多少？", options: ["200", "150"], answer: 1, explain: "a 和 c 是同一個杯子。" },
-  });
-  t.setField(a, "ml", 150).step(15, "從 `c` 改，從 `a` 也看得到，因為是同一個。");
+  const all = t.newArray("Board", [null, null]);
+  t.set("all", all).step(17, "`new Board[2]` 是做**格子**，不是做板子。現在呼叫 `all[0].add(90)` 會 `NullPointerException`。");
+  t.setItem(all, 0, a).step(18, "把 `a` 放進第 0 格：多一個箭頭指向同一個板子，沒有新的板子。`all[1]` 還是 `null`。");
   return t.build();
 })();
 
-/** Which label() runs, and what the compiler allows: lesson 10. */
-const hotcupCalls = (() => {
+/** The same constructor with one extra `int[]`. */
+const boardShadow = (() => {
+  const t = new Tracer(CLASS.replace("        scores = new", "        int[] scores = new"));
+  t.call("main");
+  const a = t.newObject("Board", { name: null, scores: null, count: 0 });
+  t.step(15, "物件做好了，欄位都是預設值。");
+  t.call("Board(name, size)", { this: a, name: '"Amy"', size: 2 });
+  t.setField(a, "name", '"Amy"').step(6, "名字存好了。", {
+    ask: { q: "下一行多寫了 int[]。欄位 scores 會變嗎？", options: ["會", "不會"], answer: 1, explain: "寫了型別，就是宣告一個新的變數。" },
+  });
+  const arr = t.newArray("int", [0, 0]);
+  t.set("scores", arr).step(7, "`int[] scores` 是一個**新的區域變數**，住在左邊的方法裡。右邊物件的欄位 `scores` 還是 `null`。");
+  t.ret().set("a", a).collect().step(15, "constructor 結束，區域變數不見了。沒有人指向那個陣列，它也不見了。欄位還是 `null`。");
+  t.call("a.add(score)", { this: a, score: 90 }).step(10, "`scores` 是 `null`，沒有格子可以放。", { error: "NullPointerException" });
+  return t.build();
+})();
+
+/** A parent method that calls an overridden method. */
+const bestOf = (() => {
   const t = new Tracer(`
-class Cup {
-    String label() { return flavor + " " + ml; }
+class ScoreBoard {
+    double average() { return 75.0; }   // 全部一起算
+    int rounded() { return (int) (average() + 0.5); }
 }
-class HotCup extends Cup {
-    String label() { return super.label() + " hot"; }
+class BestOf extends ScoreBoard {
+    double average() { return 90.0; }   // 去掉最低分
 }
-// main:
-Cup t = new Cup("tea", 300);
-Cup x = new HotCup("cocoa", 250, 60);
-System.out.println(t.label());
-System.out.println(x.label());
+// main:（兩個都加了 90 和 60）
+ScoreBoard a = new ScoreBoard();
+ScoreBoard x = new BestOf();
+System.out.println(a.rounded());
+System.out.println(x.rounded());
 `);
   t.call("main");
-  t.step(0, "兩個變數都宣告成 `Cup`。注意右邊**真正的物件**是哪一種。");
-  const c = t.newObject("Cup", { flavor: '"tea"', ml: 300 });
-  t.set("t", c).step(8, "`t` 指向一個 `Cup`。");
-  const h = t.newObject("HotCup", { flavor: '"cocoa"', ml: 250, temp: 60 });
-  t.set("x", h).step(9, "`x` 宣告成 `Cup`，但真正的物件是 `HotCup`，裡面有從 `Cup` 來的 `flavor`、`ml`，加上自己的 `temp`。");
-  t.print("tea 300").step(10, "`t` 的物件是 `Cup`，跑 `Cup` 的 `label()`。", {
-    ask: { q: "x.label() 會跑哪一個版本？", options: ["Cup 的，因為 x 宣告成 Cup", "HotCup 的，因為物件是 HotCup"], answer: 1, explain: "執行時看真正的物件。" },
+  const a = t.newObject("ScoreBoard", { count: 2 });
+  t.set("a", a).step(9, "`a` 的物件是 `ScoreBoard`。");
+  const x = t.newObject("BestOf", { count: 2, bonus: 0 });
+  t.set("x", x).step(10, "`x` 宣告成 `ScoreBoard`，但**真正的物件**是 `BestOf`。");
+  t.print("75").step(11, "`a` 是 `ScoreBoard`，`average()` 跑自己的，印出 75。");
+  t.call("rounded()", { this: x }).step(3, "`BestOf` 沒寫 `rounded()`，所以跑父類別的。注意 `this` 指向誰。", {
+    ask: { q: "這裡的 average() 會跑哪一個？", options: ["ScoreBoard 的，因為現在在 ScoreBoard 裡", "BestOf 的，因為 this 是 BestOf"], answer: 1, explain: "永遠看真正的物件，不看程式寫在哪裡。" },
   });
-  t.call("HotCup.label()", { this: h }).step(5, "物件是 `HotCup`，所以進到 `HotCup` 的 `label()`。它先呼叫 `super.label()`。");
-  t.call("Cup.label()", { this: h }).step(2, "`super.label()` 跑父類別的版本，得到 `\"cocoa 250\"`。");
-  t.ret().step(5, "回到 `HotCup`，後面接上 `\" hot\"`。");
-  t.ret().print("cocoa 250 hot").step(11, "印出 `cocoa 250 hot`。**編譯**看宣告的型別，**執行**看真正的物件。");
+  t.call("BestOf.average()", { this: x }).step(6, "`this` 是 `BestOf`，所以跑 `BestOf` 的 `average()`，得到 90.0。");
+  t.ret().step(3, "回到 `rounded()`，算出 90。");
+  t.ret().print("90").step(12, "印出 90。所以只要覆寫 `average()`，`rounded()` 和 `toString()` 就自動跟著對了。");
   return t.build();
 })();
 
-export const shopTraces: Record<"cup-objects" | "hotcup-calls", Trace> = { "cup-objects": cupObjects, "hotcup-calls": hotcupCalls };
+export const shopTraces: Record<"board-new" | "board-shadow" | "best-of", Trace> = { "board-new": boardNew, "board-shadow": boardShadow, "best-of": bestOf };

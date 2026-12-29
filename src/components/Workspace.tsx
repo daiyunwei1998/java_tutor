@@ -193,9 +193,9 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
       if (ticket.noCode) return null;
       return (
         <div className="card lean-done">
-          <strong>{st.status === "merged" ? "✅ 這一關完成了" : lt ? `測試 ${lt.passed}/${lt.total}` : "還沒跑測試"}</strong>
+          <strong>{st.status === "merged" ? "✅ 這一題完成了" : lt ? `測試 ${lt.passed}/${lt.total}` : "還沒跑測試"}</strong>
           {nextTicket && (!remote || remote.links) && (
-            <Link className={`btn${st.status === "merged" ? " primary" : ""}`} href={remote?.links ? remote.links.ticket(nextTicket.id) : `/sprints/${sprint.id}/tickets/${nextTicket.id}`}>下一關：{nextTicket.title} →</Link>
+            <Link className={`btn${st.status === "merged" ? " primary" : ""}`} href={remote?.links ? remote.links.ticket(nextTicket.id) : `/sprints/${sprint.id}/tickets/${nextTicket.id}`}>下一題：{nextTicket.title} →</Link>
           )}
         </div>
       );
@@ -298,7 +298,7 @@ function WorkspaceInner({ sprintId, ticketId }: { sprintId: string; ticketId: st
     <div className="ws" data-live-root>
       <div className="ws-head" data-live-scope="head">
         {!remote ? (
-          <Link href={`/sprints/${sprint.id}`} className="small">{lean ? "← 全部關卡" : `← Sprint ${sprint.number} board`}</Link>
+          <Link href={`/sprints/${sprint.id}`} className="small">{lean ? "← 全部題目" : `← Sprint ${sprint.number} board`}</Link>
         ) : remote.links ? (
           <Link href={remote.links.board} className="small">← {remote.links.boardLabel}</Link>
         ) : <span hidden />}

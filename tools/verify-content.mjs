@@ -1,7 +1,7 @@
 // Checks every ticket: starter code compiles and runs, starter fails some tests, reference solution passes all.
 // Usage: node --experimental-strip-types tools/verify-content.mjs   (from repo root, needs a JDK)
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync, rmSync, copyFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, copyFileSync, readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 // Every sprint folder has a tickets.ts exporting `tickets` (see src/content/registry.ts).
@@ -45,4 +45,29 @@ for (const t of allTickets) {
     if (variant === "starter") console.log("    stdout:", JSON.stringify(run.stdout));
   }
 }
+// "Change one line" questions: make the change in the reference solution and compare with what the question says.
+let twists = 0;
+for (const t of allTickets) {
+  for (const b of t.blocks.filter((x) => x.type === "predict" && x.twist)) {
+    twists++;
+    const { file, from, to, run, expect } = b.twist;
+    const dir = join("/tmp", "verify", t.id, b.id) + "/";
+    rmSync(dir, { recursive: true, force: true }); mkdirSync(dir + "src", { recursive: true });
+    const solDir = join(root, "tools/solutions", t.task.solution);
+    const files = Object.fromEntries(t.task.files.map((f) => [f.path, f.content]));
+    for (const n of readdirSync(solDir)) files[n] = readFileSync(join(solDir, n), "utf8");
+    if (files[file]?.split(from).length !== 2) { console.log("BAD", b.id, "`from` must appear exactly once in", file); failed = true; continue; }
+    files[file] = files[file].replace(from, () => to);
+    files["Try.java"] = `import java.util.*;\npublic class Try { public static void main(String[] args) {\n${run}\n} }\n`;
+    for (const [n, c] of Object.entries(files)) writeFileSync(dir + "src/" + n, c);
+    const comp = bridge("compile", dir + "src/", dir + "out/", Object.keys(files).join(" "), `${jars}/tutor-runtime.jar`, `${jars}/jdk-api.jar`);
+    let got = "compile";
+    if (comp.ok) {
+      const r = bridge("run", dir + "out/", "Try");
+      got = r.status === "runtime_error" ? (JSON.stringify(r).match(/\w+(Exception|Error)\b/) ?? ["?"])[0] : r.stdout.trimEnd();
+    }
+    if (got !== expect) { console.log("BAD", b.id, "expected", JSON.stringify(expect), "got", JSON.stringify(got)); failed = true; }
+  }
+}
+console.log(`${twists} "change one line" questions checked`);
 process.exit(failed ? 1 : 0);
