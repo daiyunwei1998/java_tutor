@@ -28,7 +28,7 @@ export type ImageFilterId = "brighten";
 export type FilterLabId = "grayscale" | "flip" | "blur" | "edges" | "pipeline" | "selection";
 /** Worked-example explanations with real photos and numbers (components/viz/concepts/). */
 /** Hand-written traces registered in src/content/traces.ts. */
-export type TraceId = "prim-vs-ref" | "field-vs-local" | "two-objects" | "shadowing" | "super-chain" | "dispatch-overload" | "cup-objects" | "hotcup-calls";
+export type TraceId = "prim-vs-ref" | "field-vs-local" | "two-objects" | "shadowing" | "super-chain" | "dispatch-overload" | "board-new" | "board-shadow" | "best-of";
 export type ConceptId = "rgb-grayscale" | "flip-mapping" | "box-blur" | "sobel" | "pipeline-frames" | "loop-bounds"
   | "life-neighbors" | "spiral-bounds" | "pascal-triangle";
 
@@ -42,6 +42,12 @@ export type LessonBlock =
       code?: string;
       /** 1-based lines of `code` to highlight: the question is about these lines. */
       marks?: number[];
+      /**
+       * "Change one line, what happens?": `from` in the reference solution's `file` becomes `to`, then `run` (the body
+       * of a main method) is executed. `expect` is the exact output, "compile", or an exception name.
+       * tools/verify-content.mjs really makes the change and checks it.
+       */
+      twist?: { file: string; from: string; to: string; run: string; expect: string };
       options: string[];
       answer: number;
       explain: string;

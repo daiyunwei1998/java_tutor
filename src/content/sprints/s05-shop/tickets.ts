@@ -1,1544 +1,983 @@
-import type { CodeTask, FillCell, LessonBlock, SourceFile, Ticket } from "../../types";
+import type { FillCell, LessonBlock, SourceFile, Ticket } from "../../types";
 
 /*
- * Sprint 5 = CSJava Unit 1–10 review as one program that grows: a drink shop. Every lesson follows the same order:
- * write it (numbered TODOs) → look at the highlighted code and answer → fix the bugs → the small points at a glance.
- * All exercises are original. Solutions: tools/solutions/SH-x/. Cheat sheet pieces: cheatsheet.ts.
+ * Sprint 5 = CSJava Unit 1–10 review in five problems (about two hours). Each one goes: write whole methods from a
+ * description (no code to copy) → change ONE line, predict what happens and why → read signatures. The class from
+ * problem 2 comes back as an ArrayList version (3) and as a parent class (5), so writing gets faster as it goes.
+ * Everything is original. coverage.ts lists what every textbook section and Coding Practice exercise maps to.
  */
 
 const r = String.raw;
 const step = (title: string, focus: "read" | "code"): LessonBlock => ({ type: "step", title, focus });
 const md = (text: string): LessonBlock => ({ type: "markdown", md: text });
 const viz = (vizIndex: number, label = ""): LessonBlock => ({ type: "viz-link", vizIndex, label });
+/** Turns the options by an amount that depends on the id, so the right one is not always in the same place. */
+const turn = (id: string, options: string[], answer: number) => {
+  const by = [...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % options.length;
+  return { options: options.map((_, i) => options[(i + by) % options.length]), answer: (answer - by + options.length) % options.length };
+};
 const pick = (id: string, question: string, options: string[], answer: number, explain: string, code?: string, marks?: number[]): LessonBlock =>
-  ({ type: "predict", id, question, options, answer, explain, code, marks });
-
-const TYPES = ["int", "double", "String", "boolean", "void"];
-const type = (a: string, extra: string[] = []): FillCell => ({ a, opts: [...TYPES, ...extra] });
-const args = (a: string, opts: string[]): FillCell => ({ a, opts });
-const val = (...a: string[]): FillCell => ({ a });
-
-const CHECK = "寫完按 **✓ Run tests**。不用一次全對，寫一個測一個。";
-
-function lesson(n: number, t: {
-  title: string; need: string; goal: string; techniques: string[];
-  blocks: LessonBlock[]; visualizations?: Ticket["visualizations"];
-  main: string; test: string; files: SourceFile[]; labels: Record<string, string>; hints: string[];
-}): Ticket {
-  const task: CodeTask = {
-    instructions: t.need, files: t.files, mainClass: t.main, testClass: t.test, testLabels: t.labels, hints: t.hints, solution: `SH-${n}`,
-  };
-  return {
-    id: `SH-${n}`, slug: `lesson-${n}`, title: t.title, xp: 0, briefing: t.need, objectives: [],
-    learningGoal: { level: n < 5 ? "easy" : n < 8 ? "medium" : "hard", goal: t.goal, techniques: t.techniques },
-    blocks: t.blocks, visualizations: t.visualizations ?? [], task,
-  };
-}
+  ({ type: "predict", id, question, ...turn(id, options, answer), explain, code, marks });
+/** Change one line of the reference solution; checked by tools/verify-content.mjs. */
+const twist = (id: string, where: string, change: [file: string, from: string, to: string], run: string, expect: string, options: string[], answer: number, explain: string): LessonBlock =>
+  ({ type: "predict", id, question: `${where}改成這樣，會怎樣？`, ...turn(id, options, answer), explain, twist: { file: change[0], from: change[1], to: change[2], run, expect } });
+const choose = (a: string, opts: string[]): FillCell => ({ a, opts });
 const file = (path: string, content: string, readOnly = false): SourceFile => ({ path, content: content.replace(/^\n/, ""), ...(readOnly ? { readOnly } : {}) });
 
-// ---------- 1 ----------
-const l1 = lesson(1, {
-  title: "算一杯多少錢",
-  need: "奶茶一杯 35 元，買 3 杯，打 9 折，付整數元。",
-  goal: "Compute with int and double and know where the decimals go.",
-  techniques: ["int division", "casting", "rounding"],
-  main: "Shop", test: "ShopTest",
+const TYPES = ["int", "double", "String", "boolean", "void", "不能編譯"];
+const TWIST_INTRO = "一次只改一行。**先猜，再選，說得出為什麼才算會。** 想驗證就真的改你的程式，按 **▶ Run main**，看完改回來。";
+
+type Spec = Pick<Ticket, "title" | "briefing" | "blocks"> & {
+  goal: string; techniques: string[]; main: string; test: string; files: SourceFile[]; labels: Record<string, string>; hints: string[]; visualizations?: Ticket["visualizations"];
+};
+const problem = (n: number, s: Spec): Ticket => ({
+  id: `SP-${n}`, slug: `problem-${n}`, title: s.title, xp: 0, briefing: s.briefing, objectives: [],
+  learningGoal: { level: "hard", goal: s.goal, techniques: s.techniques },
+  blocks: s.blocks, visualizations: s.visualizations ?? [],
+  task: { instructions: s.briefing, files: s.files, mainClass: s.main, testClass: s.test, testLabels: s.labels, hints: s.hints, solution: `SP-${n}` },
+});
+
+// ---------- 1: numbers, text, decisions, loops ----------
+const p1 = problem(1, {
+  title: "文字與數字工具",
+  briefing: "七個方法：casting、String、判斷、迴圈全部用到。",
+  goal: "Cast at the right moment, slice strings, chain conditions and control loops without a template.",
+  techniques: ["casting order", "indexOf + substring", "else-if and De Morgan", "while vs for", "nested loops"],
+  main: "TextLab", test: "TextLabTest",
   files: [
-    file("Shop.java", r`
-public class Shop {
+    file("TextLab.java", r`
+public class TextLab {
 
-    // 單價 price，買 qty 杯，打 9 折，四捨五入成整數。
-    static int pay(int price, int qty) {
-        // TODO 1：宣告 int total，存 price * qty
-
-        // TODO 2：宣告 double after，存 total * 0.9
-
-        // TODO 3：把下面的 0 換成 (int) (after + 0.5)
+    /** 一趟 miles 英里，每加侖跑 mpg 英里，油一加侖 gas 元。有 money 元，最多跑幾趟「完整的」？ */
+    public static int trips(int miles, int mpg, double gas, double money) {
         return 0;
     }
 
-    public static void main(String[] args) {
-        System.out.println(pay(35, 3));
-    }
-}
-`),
-    file("FindBugs.java", r`
-/* 每個方法只有 1 個錯。 */
-public class FindBugs {
-
-    // 1. 應該是 0.5，卻得到 0.0
-    static double half() {
-        return 1 / 2;
-    }
-
-    // 2. average(35, 40) 應該是 37.5，卻得到 37.0
-    static double average(int a, int b) {
-        return (a + b) / 2;
-    }
-
-    // 3. lastDigit(17) 應該是 7，卻得到 1
-    static int lastDigit(int n) {
-        return n / 10;
-    }
-}
-`),
-    file("ShopTest.java", r`
-import tutor.Check;
-
-public class ShopTest {
-    static void testPay() {
-        Check.equal(95, Shop.pay(35, 3), "pay(35, 3)");
-        Check.equal(9, Shop.pay(10, 1), "pay(10, 1)");
-    }
-    static void testHalf() { Check.equal(0.5, FindBugs.half(), 0.001, "half()"); }
-    static void testAverage() { Check.equal(37.5, FindBugs.average(35, 40), 0.001, "average(35, 40)"); }
-    static void testLastDigit() { Check.equal(7, FindBugs.lastDigit(17), "lastDigit(17)"); }
-}
-`, true),
-  ],
-  labels: { testPay: "算錢：pay(35, 3) 是 95", testHalf: "找錯 1：half", testAverage: "找錯 2：average", testLastDigit: "找錯 3：lastDigit" },
-  hints: ["TODO 1 寫成 `int total = price * qty;`", "兩個 int 相除會丟掉小數。讓其中一個變成 double，例如 `2.0`。", "`%` 是取餘數，`17 % 10` 就是 7。"],
-  blocks: [
-    step("先寫", "code"),
-    md(`**需求**：奶茶一杯 35 元，買 3 杯，打 9 折，付整數元。\n\n打開 \`Shop.java\`，照 TODO 1、2、3 寫。${CHECK}`),
-    step("看 code 回答", "read"),
-    {
-      type: "fill-table", id: "sh1-types", title: "標記的地方，是什麼型別？值是多少？",
-      code: "int price = 35;\nint qty = 3;\nint total = price * qty;\ndouble after = total * 0.9;\nint cut = (int) after;\nint pay = (int) (after + 0.5);", marks: [3, 4, 5, 6],
-      head: ["看這裡", "型別", "值"],
-      rows: [
-        ["`price * qty`", type("int"), val("105")],
-        ["`total * 0.9`", type("double"), val("94.5")],
-        ["`(int) after`", type("int"), val("94")],
-        ["`(int) (after + 0.5)`", type("int"), val("95")],
-        ["`(35 + 40) / 2`", type("int"), val("37")],
-        ["`(35 + 40) / 2.0`", type("double"), val("37.5")],
-      ],
-      explain: "只要有一邊是 `double`，結果就是 `double`。兩邊都是 `int`，小數直接丟掉。`(int)` 也是直接丟掉，不是四捨五入。",
-    },
-    pick("sh1-assign", "這行為什麼不能編譯？", ["`double` 放不進 `int`", "3.0 要加引號", "少了 `new`"], 0, "要寫成 `int i = (int) 3.0;`。反過來 `double d = 3;` 可以。", "int i = 3.0;", [1]),
-    step("找錯", "code"),
-    md(`打開 \`FindBugs.java\`，每個方法只有 **1 個錯**。註解寫了應該得到什麼、實際得到什麼。${CHECK}`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| ${"`=`"} | 右邊先算完，再存進左邊 |
-| ${"`17 % 5`"} | 餘數，是 2 |
-| ${"`x += 3`"} | 等於 ${"`x = x + 3`"} |
-| ${"`m = k++`"} | 先把舊的 ${"`k`"} 給 ${"`m`"}，${"`k`"} 再加 1 |
-| ${"`final`"} | 設定後不能再改 |
-| ${"`int`"} 太大 | 會繞回負數（overflow） |
-| ${"`0.1 + 0.2`"} | 不會剛好是 0.3 |
-| ${"`5 / 0`"}、${"`5.0 / 0`"} | 前者執行時出錯，後者是 Infinity |
-| ${"`print`"}、${"`println`"} | 後者會換行 |
-| ${"`main`"} | 程式從這裡開始跑 |
-| ${"`.java`"}、${"`.class`"} | 你寫的檔案、編譯後的檔案 |
-| ${"`Scanner`"} | 讀鍵盤輸入，${"`nextInt()`"} 讀整數 |`),
-  ],
-});
-
-// ---------- 2 ----------
-const l2 = lesson(2, {
-  title: "讀懂杯子上的標籤",
-  need: "標籤寫著 \"Milk Tea-L\"，要拆出名稱和尺寸。",
-  goal: "Use String and Math methods from their signatures.",
-  techniques: ["indexOf", "substring", "immutable String", "Math.random"],
-  main: "Label", test: "LabelTest",
-  files: [
-    file("Label.java", r`
-public class Label {
-
-    // name("Milk Tea-L") 回傳 "Milk Tea"
-    static String name(String order) {
-        // TODO 1：宣告 int dash，用 order.indexOf("-") 找位置
-
-        // TODO 2：回傳 order.substring(0, dash)
+    /** 第一個字大寫，其他小寫。fixName("aLEX") 是 "Alex" */
+    public static String fixName(String s) {
         return "";
     }
 
-    // size("Milk Tea-L") 回傳 "L"
-    static String size(String order) {
-        // TODO 3：宣告 int dash，找 "-" 的位置
-
-        // TODO 4：回傳 "-" 後面的字，從 dash + 1 開始
+    /**
+     * 功課沒寫完，或是「沒人載也不能走路」，回傳 "stay home"。
+     * 不然看溫度：低於 30 "freezing"，低於 50 "cold"，低於 90 "nice"，其他 "hot"。
+     */
+    public static String plan(int temp, boolean homework, boolean ride, boolean walk) {
         return "";
     }
 
-    // 取餐號：1 到 50 的亂數
-    static int ticket() {
-        // TODO 5：回傳 (int) (Math.random() * 50) + 1
-        return 0;
+    /** 從 from 往下數到 0，每次減 step，每個數字一行。countdown(10, 3) 是 "10 even\n7 odd\n4 even\n1 odd\n" */
+    public static String countdown(int from, int step) {
+        return "";
+    }
+
+    /** triangle(4) 是 "4444\n333\n22\n1\n" */
+    public static String triangle(int n) {
+        return "";
+    }
+
+    /** 每行少最後一個字，直到沒有字。shrink("tea") 是 "tea\nte\nt\n" */
+    public static String shrink(String word) {
+        return "";
+    }
+
+    /** 把每一個 from 都換成 to。只能用 indexOf 和 substring。 */
+    public static String replaceAll(String msg, String from, String to) {
+        return "";
     }
 
     public static void main(String[] args) {
-        String order = "Milk Tea-L";
-        System.out.println(name(order));
-        System.out.println(size(order));
-        System.out.println(ticket());
+        System.out.println(trips(300, 36, 2.5, 100));
+        System.out.println(fixName("aLEX"));
+        System.out.println(plan(45, true, false, true));
+        System.out.print(countdown(10, 3));
+        System.out.print(triangle(4));
+        System.out.print(shrink("tea"));
+        System.out.println(replaceAll("very very good", "very ", ""));
     }
 }
 `),
-    file("FindBugs.java", r`
-/* 每個方法只有 1 個錯。 */
-public class FindBugs {
-
-    // 1. shout("tea") 應該是 "TEA"，卻得到 "tea"
-    static String shout(String name) {
-        name.toUpperCase();
-        return name;
-    }
-
-    // 2. first4("Milk Tea") 應該是 "Milk"，卻得到 "Mil"
-    static String first4(String s) {
-        return s.substring(0, 3);
-    }
-
-    // 3. next("35") 應該是 36，卻得到 351
-    static int next(String s) {
-        return Integer.parseInt(s + 1);
-    }
-}
-`),
-    file("LabelTest.java", r`
+    file("TextLabTest.java", r`
 import tutor.Check;
 
-public class LabelTest {
-    static void testName() {
-        Check.equal("Milk Tea", Label.name("Milk Tea-L"), "name(\"Milk Tea-L\")");
-        Check.equal("Cocoa", Label.name("Cocoa-M"), "name(\"Cocoa-M\")");
+public class TextLabTest {
+    static void testTrips() {
+        Check.equal(4, TextLab.trips(300, 36, 2.5, 100), "trips(300, 36, 2.5, 100)");
+        Check.equal(0, TextLab.trips(300, 36, 2.5, 20), "trips(300, 36, 2.5, 20)");
+        Check.equal(5, TextLab.trips(10, 20, 2.0, 5), "trips(10, 20, 2.0, 5)");
     }
-    static void testSize() {
-        Check.equal("L", Label.size("Milk Tea-L"), "size(\"Milk Tea-L\")");
-        Check.equal("XL", Label.size("Cocoa-XL"), "size(\"Cocoa-XL\")");
+    static void testFixName() {
+        Check.equal("Alex", TextLab.fixName("aLEX"), "fixName(\"aLEX\")");
+        Check.equal("Q", TextLab.fixName("q"), "fixName(\"q\")");
     }
-    static void testTicket() {
-        boolean changes = false;
-        int first = Label.ticket();
-        for (int i = 0; i < 500; i++) {
-            int t = Label.ticket();
-            Check.isTrue(t >= 1 && t <= 50, "ticket() must be 1 to 50, but got " + t);
-            if (t != first) changes = true;
-        }
-        Check.isTrue(changes, "ticket() always gives the same number");
+    static void testPlan() {
+        Check.equal("stay home", TextLab.plan(70, false, true, true), "plan(70, false, true, true)");
+        Check.equal("stay home", TextLab.plan(70, true, false, false), "plan(70, true, false, false)");
+        Check.equal("freezing", TextLab.plan(29, true, true, false), "plan(29, true, true, false)");
+        Check.equal("cold", TextLab.plan(30, true, false, true), "plan(30, true, false, true)");
+        Check.equal("nice", TextLab.plan(50, true, true, true), "plan(50, true, true, true)");
+        Check.equal("hot", TextLab.plan(90, true, true, true), "plan(90, true, true, true)");
     }
-    static void testShout() { Check.equal("TEA", FindBugs.shout("tea"), "shout(\"tea\")"); }
-    static void testFirst4() { Check.equal("Milk", FindBugs.first4("Milk Tea"), "first4(\"Milk Tea\")"); }
-    static void testNext() { Check.equal(36, FindBugs.next("35"), "next(\"35\")"); }
+    static void testCountdown() {
+        Check.equal("10 even\n7 odd\n4 even\n1 odd\n", TextLab.countdown(10, 3), "countdown(10, 3)");
+        Check.equal("4 even\n2 even\n0 even\n", TextLab.countdown(4, 2), "countdown(4, 2)");
+    }
+    static void testTriangle() {
+        Check.equal("4444\n333\n22\n1\n", TextLab.triangle(4), "triangle(4)");
+        Check.equal("1\n", TextLab.triangle(1), "triangle(1)");
+    }
+    static void testShrink() {
+        Check.equal("tea\nte\nt\n", TextLab.shrink("tea"), "shrink(\"tea\")");
+        Check.equal("", TextLab.shrink(""), "shrink(\"\")");
+    }
+    static void testReplaceAll() {
+        Check.equal("dog and dog", TextLab.replaceAll("cat and cat", "cat", "dog"), "cat -> dog");
+        Check.equal("good", TextLab.replaceAll("very very good", "very ", ""), "remove \"very \"");
+        Check.equal("tea", TextLab.replaceAll("tea", "x", "y"), "nothing to replace");
+    }
 }
 `, true),
   ],
-  labels: { testName: "拆出名稱", testSize: "拆出尺寸", testTicket: "取餐號 1 到 50", testShout: "找錯 1：shout", testFirst4: "找錯 2：first4", testNext: "找錯 3：next" },
-  hints: ["`int dash = order.indexOf(\"-\");`", "String 不會改自己。新的字串要存起來，或直接回傳。", "先把文字變成 int，再加 1。"],
+  labels: { testTrips: "trips：完整幾趟", testFixName: "fixName", testPlan: "plan：剛好在界線也要對", testCountdown: "countdown：數到 0，標單雙", testTriangle: "triangle", testShrink: "shrink", testReplaceAll: "replaceAll" },
+  hints: [
+    "trips：先算一趟多少錢。哪一個除法會把小數丟掉？哪一個地方才要丟掉小數？",
+    "plan：先處理 stay home，後面就不用再管功課和交通。",
+    "triangle：第幾行決定印哪個數字，也決定印幾次。",
+    "replaceAll：把字串切成「前面」和「後面」，中間放新的字，再找一次。",
+  ],
+  visualizations: [{ type: "traversal", title: "巢狀迴圈：外圈走一步，內圈跑一輪", modes: ["row-major", "column-major"], rows: 3, cols: 4 }],
   blocks: [
-    step("先寫", "code"),
-    md(`**需求**：標籤寫著 \`"Milk Tea-L"\`，要拆出名稱和尺寸，再給一個取餐號。\n\n打開 \`Label.java\`，照 TODO 1 到 5 寫。${CHECK}`),
-    step("看 code 回答", "read"),
+    step("先寫：數字、文字、判斷", "code"),
+    md("寫 `trips`、`fixName`、`plan`。註解說了要什麼，**沒說怎麼寫**。寫完一個就按 **✓ Run tests**。"),
+    step("先寫：迴圈", "code"),
+    md("寫 `countdown`、`triangle`、`shrink`、`replaceAll`。\n\n動手前先回答：**知道要跑幾次嗎？** 知道用 `for`，只知道何時停用 `while`。"),
+    step("改一行", "code"),
+    md(TWIST_INTRO),
+    twist("sp1-cast-late", "`trips` ", ["TextLab.java", "(double) miles / mpg * gas", "(double) (miles / mpg) * gas"], "System.out.println(TextLab.trips(300, 36, 2.5, 100));", "5",
+      ["一樣是 4", "變成 5", "不能編譯"], 1, "括號裡先做 int 除法：300 / 36 變成 8，小數已經丟了，之後再轉也回不來。油錢算少，趟數就多了。"),
+    twist("sp1-no-paren", "`trips` ", ["TextLab.java", "(int) (money / cost)", "(int) money / cost"], "System.out.println(TextLab.trips(300, 36, 2.5, 100));", "compile",
+      ["一樣", "少一趟", "不能編譯"], 2, "`(int)` 只轉了 `money`。`int` 除以 `double` 還是 `double`，不能當成 `int` 回傳。"),
+    twist("sp1-immutable", "`fixName` ", ["TextLab.java", "return s.substring(0, 1).toUpperCase() + s.substring(1).toLowerCase();", "s.substring(0, 1).toUpperCase();\n        s.substring(1).toLowerCase();\n        return s;"], "System.out.println(TextLab.fixName(\"aLEX\"));", "aLEX",
+      ["Alex", "aLEX", "不能編譯"], 1, "String 從不改自己。兩行都做出了新字串，但沒有人存起來，所以 `s` 還是原來的樣子。"),
+    twist("sp1-demorgan", "`plan` ", ["TextLab.java", "!homework || (!ride && !walk)", "!homework || !(ride && walk)"], "System.out.println(TextLab.plan(45, true, false, true));", "stay home",
+      ["一樣是 cold", "變成 stay home", "不能編譯"], 1, "`!(ride && walk)` 等於 `!ride || !walk`：只要少一種就不能出門。原本的意思是「兩種都沒有」。"),
+    twist("sp1-ifs", "`plan` ", ["TextLab.java", "} else if (temp < 50) {", "}\n        if (temp > 0) {"], "System.out.println(TextLab.plan(95, true, true, true));", "cold",
+      ["hot", "cold", "nice"], 1, "95 也大於 0，所以第一個成立的就是它，後面的都不看了。順序和條件決定誰先被選到。"),
+    twist("sp1-bound", "`countdown` ", ["TextLab.java", "i >= 0; i -= step", "i > 0; i -= step"], "System.out.print(TextLab.countdown(4, 2));", "4 even\n2 even",
+      ["少了 0 那一行", "一樣", "停不下來"], 0, "到 0 時 `0 > 0` 是 `false`，就不進去了。每次都要試剛好在界線上的數字。"),
+    twist("sp1-inner", "`triangle` 的內圈", ["TextLab.java", "i <= row; i++", "i <= n; i++"], "System.out.print(TextLab.triangle(3));", "333\n222\n111",
+      ["變成方形", "一樣", "只有一行"], 0, "內圈的次數不再跟著外圈的 `row` 變，每一行就一樣長。"),
+    twist("sp1-scope", "`shrink` ", ["TextLab.java", "    public static String shrink(String word) {\n        String r = \"\";\n        while (word.length() > 0) {", "    public static String shrink(String word) {\n        while (word.length() > 0) {\n            String r = \"\";"], "System.out.print(TextLab.shrink(\"tea\"));", "compile",
+      ["只剩最後一行", "不能編譯", "一樣"], 1, "`r` 宣告在 `while` 的大括號裡，出了大括號就不存在，`return r;` 看不到它。"),
+    pick("sp1-forever", "`replaceAll(\"lol\", \"lol\", \"lolol\")` 用「換完再從頭找」的寫法，會怎樣？", ["得到 lolol", "停不下來", "得到 lol"], 1, "新的字裡面還有 `lol`，永遠找得到。要避免，就把處理好的前半段另外存起來，只在後半段繼續找。"),
+    step("看 code：型別", "read"),
     {
-      type: "fill-table", id: "sh2-sig", title: "每個方法收什麼？回傳什麼？", code: "String order = \"Milk Tea-L\";",
-      head: ["呼叫", "收什麼型別", "回傳型別", "值"],
-      rows: [
-        ["`order.length()`", args("沒有", ["沒有", "int", "int, int", "String"]), type("int"), val("10")],
-        ["`order.indexOf(\"-\")`", args("String", ["沒有", "int", "int, int", "String"]), type("int"), val("8")],
-        ["`order.indexOf(\"x\")`", args("String", ["沒有", "int", "int, int", "String"]), type("int"), val("-1")],
-        ["`order.substring(0, 8)`", args("int, int", ["沒有", "int", "int, int", "String"]), type("String"), val("\"Milk Tea\"", "Milk Tea")],
-        ["`order.substring(9)`", args("int", ["沒有", "int", "int, int", "String"]), type("String"), val("\"L\"", "L")],
-      ],
-      explain: "`substring` 有兩個版本：給兩個數字（結尾不包含），或給一個數字（拿到最後）。Java 看你給了幾個、什麼型別來決定。",
+      type: "fill-table", id: "sp1-types", title: "每一個是什麼型別？", code: "int miles = 300, mpg = 36;\ndouble gas = 2.5;\nString s = \"aLEX\";",
+      head: ["code", "型別"],
+      rows: ([["miles / mpg", "int"], ["(double) miles / mpg", "double"], ["miles / mpg * gas", "double"], ["(int) (miles * gas)", "int"], ["s.length()", "int"], ["s.substring(0, 1)", "String"], ["s.indexOf(\"L\")", "int"], ["s.equals(\"Alex\")", "boolean"], ["miles + s", "String"], ["int x = miles * gas;", "不能編譯"]]).map(([c, a]) => ["`" + c + "`", choose(a, TYPES)]),
+      explain: "看**兩邊**的型別決定結果：都是 `int` 就是 `int`；有一個 `double` 就是 `double`；有一個 String，`+` 就是接起來。",
     },
-    pick("sh2-immutable", "跑完標記的這行，`name` 是什麼？", ["`\"TEA\"`", "`\"tea\"`"], 1, "String 從不改自己。`toUpperCase()` 會給你一個**新的**字串，但這裡沒有存起來。", "String name = \"tea\";\nname.toUpperCase();", [2]),
-    step("找錯", "code"),
-    md(`打開 \`FindBugs.java\`，每個方法只有 **1 個錯**。${CHECK}`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| String 的方法 | 從不改自己；要新字串就存起來 |
-| ${"`\"a\" + 1 + 2`"} | ${"`\"a12\"`"}，從左邊開始接 |
-| ${"`1 + 2 + \"a\"`"} | ${"`\"3a\"`"}，先加完才接 |
-| ${"`\"\\n\"`"}、${"`\"\\\"\"`"} | 換行、雙引號 |
-| ${"`null`"} | 沒有指向任何物件；對它呼叫方法會出錯 |
-| ${"`s.compareTo(t)`"} | 負數代表 ${"`s`"} 排前面，0 代表相同 |
-| ${"`Math.pow`"}、${"`Math.sqrt`"} | 左邊直接寫 ${"`Math`"}，回傳 ${"`double`"} |
-| ${"`Integer.parseInt(\"35\")`"} | 把文字變成 ${"`int`"} |`),
-  ],
-});
-
-// ---------- 3 ----------
-const l3 = lesson(3, {
-  title: "大杯加價、滿額折扣",
-  need: "L 加 10 元，M 加 5 元。滿 100 元而且是會員，折 10 元。",
-  goal: "Tell =, == and equals apart and combine conditions.",
-  techniques: ["if / else if", "= vs == vs equals", "&& and short-circuit"],
-  main: "Price", test: "PriceTest",
-  files: [
-    file("Price.java", r`
-public class Price {
-
-    static int pay(int base, String size, boolean member) {
-        int pay = base;
-        // TODO 1：如果 size 的內容是 "L"，pay 加 10
-
-        // TODO 2：否則如果 size 的內容是 "M"，pay 加 5
-
-        // TODO 3：如果 pay 大於等於 100，而且 member 是 true，pay 減 10
-
-        return pay;
-    }
-
-    public static void main(String[] args) {
-        System.out.println(pay(95, "L", true));
-        System.out.println(pay(95, "M", false));
-    }
-}
-`),
-    file("FindBugs.java", r`
-/* 每個方法只有 1 個錯。 */
-public class FindBugs {
-
-    // 1. 內容都是 "L"，應該是 true，卻得到 false
-    static boolean isLarge(String size) {
-        return size == "L";
-    }
-
-    // 2. sign(false) 應該是 "closed"，卻得到 "open"
-    static String sign(boolean open) {
-        if (open = true) {
-            return "open";
-        }
-        return "closed";
-    }
-
-    // 3. extra(false) 應該是 0，卻得到 10
-    static int extra(boolean big) {
-        int pay = 0;
-        if (big); { pay += 10; }
-        return pay;
-    }
-
-    // 4. grade(95) 應該是 "A"，卻得到 "B"
-    static String grade(int score) {
-        String g = "C";
-        if (score >= 90) { g = "A"; }
-        if (score >= 80) { g = "B"; }
-        return g;
-    }
-}
-`),
-    file("PriceTest.java", r`
-import tutor.Check;
-
-public class PriceTest {
-    static void testLarge() { Check.equal(45, Price.pay(35, new String("L"), false), "pay(35, \"L\", false)"); }
-    static void testMedium() { Check.equal(40, Price.pay(35, new String("M"), false), "pay(35, \"M\", false)"); }
-    static void testSmall() { Check.equal(35, Price.pay(35, "S", true), "pay(35, \"S\", true)"); }
-    static void testMember() {
-        Check.equal(95, Price.pay(95, new String("L"), true), "pay(95, \"L\", true)");
-        Check.equal(105, Price.pay(95, new String("L"), false), "pay(95, \"L\", false)");
-        Check.equal(90, Price.pay(100, "S", true), "pay(100, \"S\", true)");
-    }
-    static void testIsLarge() {
-        Check.isTrue(FindBugs.isLarge(new String("L")), "isLarge(\"L\") should be true");
-        Check.isTrue(!FindBugs.isLarge("M"), "isLarge(\"M\") should be false");
-    }
-    static void testSign() {
-        Check.equal("closed", FindBugs.sign(false), "sign(false)");
-        Check.equal("open", FindBugs.sign(true), "sign(true)");
-    }
-    static void testExtra() {
-        Check.equal(0, FindBugs.extra(false), "extra(false)");
-        Check.equal(10, FindBugs.extra(true), "extra(true)");
-    }
-    static void testGrade() {
-        Check.equal("A", FindBugs.grade(95), "grade(95)");
-        Check.equal("B", FindBugs.grade(85), "grade(85)");
-        Check.equal("C", FindBugs.grade(50), "grade(50)");
-    }
-}
-`, true),
-  ],
-  labels: { testLarge: "L 加 10", testMedium: "M 加 5", testSmall: "其他不加", testMember: "滿 100 而且是會員，折 10", testIsLarge: "找錯 1：isLarge", testSign: "找錯 2：sign", testExtra: "找錯 3：extra", testGrade: "找錯 4：grade" },
-  hints: ["字串比內容：`size.equals(\"L\")`", "「而且」是 `&&`。先寫 TODO 1、2，再寫 TODO 3，因為要用加價後的 `pay`。", "看清楚是 `=` 還是 `==`，還有 `if (...)` 後面有沒有多一個分號。"],
-  blocks: [
-    step("先寫", "code"),
-    md(`**需求**：L 加 10 元，M 加 5 元，其他不加。加完以後，滿 100 元**而且**是會員，折 10 元。\n\n打開 \`Price.java\`，照 TODO 1、2、3 寫。${CHECK}`),
-    step("看 code 回答", "read"),
     {
-      type: "fill-table", id: "sh3-eq", title: "=、==、equals 各做什麼？",
-      code: "String a = new String(\"L\");\nString b = new String(\"L\");", marks: [1, 2],
+      type: "fill-table", id: "sp1-eq", title: "=、==、equals 各做什麼？", code: "String a = new String(\"L\");\nString b = new String(\"L\");", marks: [1, 2],
       head: ["code", "在做什麼", "結果"],
       rows: [
-        ["`a == b`", args("問：是不是同一個物件", ["問：是不是同一個物件", "問：內容一不一樣", "把右邊存進左邊"]), args("false", ["true", "false"])],
-        ["`a.equals(b)`", args("問：內容一不一樣", ["問：是不是同一個物件", "問：內容一不一樣", "把右邊存進左邊"]), args("true", ["true", "false"])],
-        ["`a = b;` 之後再問 `a == b`", args("把右邊存進左邊", ["問：是不是同一個物件", "問：內容一不一樣", "把右邊存進左邊"]), args("true", ["true", "false"])],
+        ["`a == b`", choose("問：同一個物件嗎", ["問：同一個物件嗎", "問：內容一樣嗎", "把右邊存進左邊"]), choose("false", ["true", "false"])],
+        ["`a.equals(b)`", choose("問：內容一樣嗎", ["問：同一個物件嗎", "問：內容一樣嗎", "把右邊存進左邊"]), choose("true", ["true", "false"])],
+        ["`a = b;` 之後，`a == b`", choose("把右邊存進左邊", ["問：同一個物件嗎", "問：內容一樣嗎", "把右邊存進左邊"]), choose("true", ["true", "false"])],
       ],
-      explain: "`new` 了兩次，就是兩個物件，所以 `==` 是 `false`。`a = b` 之後，兩個變數指向同一個物件，`==` 才是 `true`。",
+      explain: "`new` 了兩次就是兩個物件。`a = b` 之後，兩個變數指向同一個。",
     },
-    pick("sh3-null", "`s` 是 `null` 時，標記的這行會出錯嗎？", ["會，NullPointerException", "不會，結果是 false"], 1, "左邊 `s != null` 已經是 `false`，`&&` 就不看右邊了。順序反過來就會出錯。", "String s = null;\nboolean ok = s != null && s.equals(\"L\");", [2]),
-    pick("sh3-demorgan", "`!(a && b)` 等於哪一個？", ["`!a && !b`", "`!a || !b`"], 1, "把 `!` 拆進去時，`&&` 要變成 `||`。「不是兩個都對」就是「至少有一個錯」。"),
-    step("找錯", "code"),
-    md(`打開 \`FindBugs.java\`，每個方法只有 **1 個錯**。${CHECK}`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| ${"`if / else if / else`"} | 由上往下，只走第一個成立的 |
-| 連續幾個 ${"`if`"} | 每一個都會檢查 |
-| 沒有大括號 | ${"`if`"} 只管下一行 |
-| ${"`else`"} | 跟最近的 ${"`if`"} 配對 |
-| ${"`&&`"}、${"`\\|\\|`"} | 左邊已經能決定，右邊就不看 |
-| ${"`!(x > 5)`"} | 等於 ${"`x <= 5`"} |`),
+    md("巢狀迴圈還不順，就看這個："),
+    viz(0),
   ],
 });
 
-// ---------- 4 ----------
-const l4 = lesson(4, {
-  title: "同一件事做很多次",
-  need: "加總號碼、算幾天賣完、數字串裡有幾個字。",
-  goal: "Choose for or while and get the bounds right.",
-  techniques: ["for", "while", "loop bounds", "nested loops"],
-  main: "Loops", test: "LoopsTest",
+// ---------- 2: a class that owns an array ----------
+const p2 = problem(2, {
+  title: "計分板 ScoreBoard",
+  briefing: "自己寫一個 class：constructor、array、scope、casting 一次練到。",
+  goal: "Write a class whose constructor creates an array, and know which variable every line touches.",
+  techniques: ["constructor and this", "new array vs new object", "fields vs local variables", "array traversal", "selection sort"],
+  main: "Main", test: "ScoreBoardTest",
   files: [
-    file("Loops.java", r`
-public class Loops {
+    file("ScoreBoard.java", r`
+public class ScoreBoard {
+    private String name;
+    private int[] scores;      // 分數放這裡，後面可能有空位
+    private int count;         // 真的放了幾個
+    private static int made = 0;
 
-    // A. sum(5) 是 1 + 2 + 3 + 4 + 5
-    static int sum(int n) {
-        int sum = 0;
-        // TODO 1：寫 for，i 從 1 到 n（n 也要）
-        // TODO 2：迴圈裡把 i 加進 sum
-
-        return sum;
+    /** 記住名字，準備 size 個空位，並讓 made 多 1。 */
+    public ScoreBoard(String name, int size) {
     }
 
-    // B. 有 left 杯，每天賣 perDay 杯，幾天賣完？
-    static int days(int left, int perDay) {
-        int days = 0;
-        // TODO 3：寫 while，left 大於 0 就繼續
-        // TODO 4：迴圈裡 left 減 perDay，days 加 1
-
-        return days;
+    /** 只給名字時，準備 2 個空位。不要重寫一次上面的程式。 */
+    public ScoreBoard(String name) {
     }
 
-    // C. w 裡面有幾個 "a"
-    static int countA(String w) {
-        int count = 0;
-        // TODO 5：寫 for，i 從 0 開始，條件是 i < w.length()
-        // TODO 6：如果 w.substring(i, i + 1) 的內容是 "a"，count 加 1
-
-        return count;
+    /** 放進下一個空位。滿了就換成兩倍大的陣列，舊分數要保留。 */
+    public void add(int score) {
     }
 
+    /** 只算真的放進去的，要有小數。沒有分數時回傳 0。 */
+    public double average() {
+        return 0;
+    }
+
+    /** 四捨五入的平均。用 average()，不要重算。 */
+    public int rounded() {
+        return 0;
+    }
+
+    /** 大於等於 min 的分數總和。 */
+    public int sumAbove(int min) {
+        return 0;
+    }
+
+    /**
+     * 從位置 start 開始，每次走 step，把分數接起來，每個後面一個空格。
+     * list(0, 2) 是隔一個印；list(getCount() - 1, -1) 是倒著印。
+     */
+    public String list(int start, int step) {
+        return "";
+    }
+
+    /** 從位置 from 到最後，最低分在哪個「位置」。 */
+    public int lowestIndex(int from) {
+        return 0;
+    }
+
+    /** 由小排到大。用 lowestIndex。 */
+    public void sort() {
+    }
+
+    /** 0 到 100 的亂數分數，100 也要有可能。 */
+    public static int randomScore() {
+        return 0;
+    }
+
+    public String getName() { return name; }
+    public int getCount() { return count; }
+    public static int getMade() { return made; }
+
+    /** 例如 "Amy: 86" */
+    public String toString() {
+        return "";
+    }
+}
+`),
+    file("Main.java", r`
+public class Main {
     public static void main(String[] args) {
-        System.out.println(sum(5));
-        System.out.println(days(100, 30));
-        System.out.println(countA("banana"));
+        ScoreBoard amy = new ScoreBoard("Amy", 2);
+        amy.add(90);
+        amy.add(85);
+        amy.add(84);
+        System.out.println(amy);
+        System.out.println(amy.average());
+        System.out.println(amy.list(0, 1));
+        amy.sort();
+        System.out.println(amy.list(0, 1));
     }
 }
 `),
-    file("FindBugs.java", r`
-/* 每個方法只有 1 個錯。 */
-public class FindBugs {
-
-    // 1. spaced("tea") 應該是 "t e a "，卻越界
-    static String spaced(String w) {
-        String r = "";
-        for (int i = 0; i <= w.length(); i++) {
-            r = r + w.substring(i, i + 1) + " ";
-        }
-        return r;
-    }
-
-    // 2. reverse("tea") 應該是 "aet"，卻得到 "tea"
-    static String reverse(String w) {
-        String r = "";
-        for (int i = 0; i < w.length(); i++) {
-            r = r + w.substring(i, i + 1);
-        }
-        return r;
-    }
-
-    // 3. stars(3) 應該有 3 行（1、2、3 顆），卻每行都 3 顆
-    static String stars(int n) {
-        String r = "";
-        for (int i = 1; i <= n; i++) {
-            for (int j = 1; j <= n; j++) {
-                r = r + "*";
-            }
-            r = r + "\n";
-        }
-        return r;
-    }
-}
-`),
-    file("LoopsTest.java", r`
+    file("ScoreBoardTest.java", r`
 import tutor.Check;
 
-public class LoopsTest {
-    static void testSum() {
-        Check.equal(15, Loops.sum(5), "sum(5)");
-        Check.equal(1, Loops.sum(1), "sum(1)");
+public class ScoreBoardTest {
+    static ScoreBoard board(int... s) {
+        ScoreBoard b = new ScoreBoard("Amy", 2);
+        for (int x : s) b.add(x);
+        return b;
     }
-    static void testDays() {
-        Check.equal(4, Loops.days(100, 30), "days(100, 30)");
-        Check.equal(3, Loops.days(90, 30), "days(90, 30)");
-        Check.equal(0, Loops.days(0, 30), "days(0, 30)");
+    static void testConstructor() {
+        int before = ScoreBoard.getMade();
+        ScoreBoard b = new ScoreBoard("Amy", 3);
+        Check.equal("Amy", b.getName(), "getName()");
+        Check.equal(0, b.getCount(), "getCount() of a new board");
+        Check.equal(before + 1, ScoreBoard.getMade(), "getMade() after one more board");
     }
-    static void testCountA() {
-        Check.equal(3, Loops.countA("banana"), "countA(\"banana\")");
-        Check.equal(0, Loops.countA("milk"), "countA(\"milk\")");
+    static void testShortConstructor() {
+        int before = ScoreBoard.getMade();
+        ScoreBoard b = new ScoreBoard("Bo");
+        b.add(70);
+        Check.equal("Bo", b.getName(), "new ScoreBoard(\"Bo\").getName()");
+        Check.equal(1, b.getCount(), "getCount() after one add");
+        Check.equal(before + 1, ScoreBoard.getMade(), "getMade() after one more board");
     }
-    static void testSpaced() { Check.equal("t e a ", FindBugs.spaced("tea"), "spaced(\"tea\")"); }
-    static void testReverse() { Check.equal("aet", FindBugs.reverse("tea"), "reverse(\"tea\")"); }
-    static void testStars() { Check.equal("*\n**\n***\n", FindBugs.stars(3), "stars(3)"); }
+    static void testAdd() {
+        ScoreBoard b = board(90, 85, 84, 70, 60);
+        Check.equal(5, b.getCount(), "getCount() after 5 adds into 2 spaces");
+        ScoreBoard other = board(1);
+        Check.equal(5, b.getCount(), "another board must not change this one");
+    }
+    static void testAverage() {
+        Check.equal(86.333, board(90, 85, 84).average(), 0.01, "average of 90, 85, 84");
+        Check.equal(90.0, board(90).average(), 0.001, "average of 90 (one empty space left)");
+        Check.equal(0.0, board().average(), 0.001, "average with no scores");
+    }
+    static void testRounded() {
+        Check.equal(86, board(90, 85, 84).rounded(), "rounded() of 86.33");
+        Check.equal(88, board(90, 85).rounded(), "rounded() of 87.5");
+    }
+    static void testSumAbove() { Check.equal(175, board(90, 59, 85).sumAbove(60), "sumAbove(60) of 90, 59, 85"); }
+    static void testList() {
+        ScoreBoard b = board(1, 2, 3, 4, 5);
+        Check.equal("1 3 5 ", b.list(0, 2), "list(0, 2)");
+        Check.equal("5 4 3 2 1 ", b.list(4, -1), "list(4, -1)");
+    }
+    static void testLowestIndex() {
+        ScoreBoard b = board(60, 90, 70, 80);
+        Check.equal(0, b.lowestIndex(0), "lowestIndex(0) of 60, 90, 70, 80");
+        Check.equal(2, b.lowestIndex(1), "lowestIndex(1) of 60, 90, 70, 80");
+    }
+    static void testSort() {
+        ScoreBoard b = board(6, 3, 8, 1, 3);
+        b.sort();
+        Check.equal("1 3 3 6 8 ", b.list(0, 1), "after sort()");
+    }
+    static void testRandom() {
+        boolean zero = false, hundred = false;
+        for (int i = 0; i < 20000; i++) {
+            int s = ScoreBoard.randomScore();
+            Check.isTrue(s >= 0 && s <= 100, "randomScore() gave " + s);
+            if (s == 0) zero = true;
+            if (s == 100) hundred = true;
+        }
+        Check.isTrue(zero && hundred, "both 0 and 100 must be possible");
+    }
+    static void testToString() { Check.equal("Amy: 86", board(90, 85, 84).toString(), "toString()"); }
 }
 `, true),
   ],
-  labels: { testSum: "A：加總 1 到 n", testDays: "B：幾天賣完", testCountA: "C：數 a", testSpaced: "找錯 1：spaced", testReverse: "找錯 2：reverse", testStars: "找錯 3：stars" },
-  hints: ["`for (int i = 1; i <= n; i++) { sum += i; }`", "while 裡一定要改變 `left`，不然停不下來。", "內圈要跑幾次，跟外圈的 `i` 有關。"],
+  labels: { testConstructor: "constructor：名字、空位、made", testShortConstructor: "只給名字的 constructor", testAdd: "add：滿了會變大", testAverage: "average：有小數，不算空位", testRounded: "rounded", testSumAbove: "sumAbove", testList: "list：隔一個、倒著", testLowestIndex: "lowestIndex：回傳位置", testSort: "sort", testRandom: "randomScore：0 和 100 都要有", testToString: "toString" },
+  hints: [
+    "constructor：三個欄位各要存什麼？`scores` 要存一個「新的陣列」。",
+    "一個 constructor 叫另一個來做事，用 `this(...)`。",
+    "add 滿了：做新的 → 一格一格搬 → 讓欄位指向新的。最後才放新分數。",
+    "sort：第 i 輪，把 `lowestIndex(i)` 那一格和第 i 格交換。",
+  ],
+  visualizations: [
+    { type: "trace", title: "new 的時候發生什麼事", traceId: "board-new" },
+    { type: "trace", title: "多寫一個 int[]，欄位就是 null", traceId: "board-shadow" },
+    { type: "array-algo", title: "排序", algorithms: ["selection", "insertion"] },
+    { type: "array-algo", title: "找資料", algorithms: ["binary", "find", "max"] },
+  ],
   blocks: [
-    step("先寫", "code"),
-    md(`三個小需求，一個一個寫：\n\n- **A**：1 加到 n\n- **B**：有 100 杯，每天賣 30 杯，幾天賣完？\n- **C**：\`"banana"\` 有幾個 \`"a"\`？\n\n先問自己：**知道要跑幾次嗎？** 知道用 \`for\`，只知道何時停用 \`while\`。${CHECK}`),
-    step("看 code 回答", "read"),
+    step("先寫：做得出物件", "code"),
+    md("寫兩個 constructor、`add`、`toString`（`toString` 會用到 `rounded`，可以先不管）。\n\n動手前先指出來：**哪些是欄位？哪些是參數？** 欄位跟著物件活著，參數在方法結束就不見。"),
+    step("圖解：new", "read"),
+    md("寫得出來也看一遍（圖裡把 `ScoreBoard` 簡寫成 `Board`）。每按一次 Next，先說**哪個箭頭會變**。"),
+    viz(0),
+    md("下面這個只多寫了 `int[]` 三個字："),
+    viz(1),
+    step("先寫：算", "code"),
+    md("寫 `average`、`rounded`、`sumAbove`、`list`。\n\n注意：陣列可能有空位。該跑到 `scores.length` 還是 `count`？"),
+    step("先寫：找和排", "code"),
+    md("寫 `lowestIndex`、`sort`、`randomScore`。`sort` 只要 5 行左右，因為難的部分 `lowestIndex` 做完了。"),
+    step("改一行", "code"),
+    md(TWIST_INTRO),
+    twist("sp2-shadow", "constructor 裡", ["ScoreBoard.java", "        scores = new int[size];", "        int[] scores = new int[size];"], "new ScoreBoard(\"Amy\", 2).add(90);", "NullPointerException",
+      ["一樣", "第一次 add 就 NullPointerException", "不能編譯"], 1, "多寫 `int[]` 就是宣告一個**新的區域變數**。`new` 出來的陣列給了它，constructor 結束就丟了。欄位 `scores` 還是 `null`。"),
+    twist("sp2-this", "constructor 裡", ["ScoreBoard.java", "        this.name = name;", "        name = name;"], "System.out.println(new ScoreBoard(\"Amy\", 2).getName());", "null",
+      ["印出 Amy", "印出 null", "不能編譯"], 1, "同名時，`name` 指的是最近的那個，也就是參數。參數存給自己，欄位沒有動。"),
+    twist("sp2-forget", "`add` 裡，把這行刪掉，", ["ScoreBoard.java", "            scores = bigger;\n", ""], "ScoreBoard b = new ScoreBoard(\"Amy\", 1); b.add(90); b.add(85);", "ArrayIndexOutOfBoundsException",
+      ["一樣", "越界", "舊分數不見"], 1, "做好了大陣列，但欄位還是指向舊的小陣列。`bigger` 在大括號結束就消失了，所以第二個分數沒有地方放。"),
+    twist("sp2-scope", "`add` 裡", ["ScoreBoard.java", "            scores = bigger;\n        }", "        }\n        scores = bigger;"], "", "compile",
+      ["一樣", "每次都變大", "不能編譯"], 2, "`bigger` 宣告在 `if` 的大括號裡，出去就不存在。"),
+    twist("sp2-sum-scope", "`average` 裡，把 `sum` 搬進迴圈，", ["ScoreBoard.java", "            return 0;\n        }\n        int sum = 0;\n        for (int i = 0; i < count; i++) {", "            return 0;\n        }\n        for (int i = 0; i < count; i++) {\n            int sum = 0;"], "", "compile",
+      ["只算到最後一個分數", "不能編譯", "一樣"], 1, "`return` 那行在迴圈外面，看不到迴圈裡的 `sum`。"),
+    twist("sp2-cast", "`average` ", ["ScoreBoard.java", "(double) sum / count", "sum / count"], "ScoreBoard b = new ScoreBoard(\"Amy\", 3); b.add(90); b.add(85); b.add(84); System.out.println(b.average());", "86.0",
+      ["86.33…", "86.0", "不能編譯"], 1, "先做 int 除法得到 86，回傳時才變成 86.0。能編譯，但答案是錯的，這種最難發現。"),
+    twist("sp2-length", "`average` 的除法", ["ScoreBoard.java", "        return (double) sum / count;", "        return (double) sum / scores.length;"], "ScoreBoard b = new ScoreBoard(\"Amy\", 4); b.add(80); b.add(80); System.out.println(b.average());", "40.0",
+      ["80.0", "40.0", "越界"], 1, "`scores.length` 是**格子**數，`count` 才是放了幾個。兩個空位也被算進去了。"),
+    twist("sp2-min", "`lowestIndex` ", ["ScoreBoard.java", "        int low = from;", "        int low = 0;"], "ScoreBoard b = new ScoreBoard(\"Amy\", 3); b.add(1); b.add(3); b.add(2); b.sort(); System.out.println(b.list(0, 1));", "3 1 2",
+      ["一樣", "排錯了", "停不下來"], 1, "第 0 格已經排好了，卻一直被拿來當最低。應該從 `from` 開始比。"),
+    twist("sp2-swap", "`sort` 裡", ["ScoreBoard.java", "            scores[low] = temp;", "            scores[low] = scores[i];"], "ScoreBoard b = new ScoreBoard(\"Amy\", 2); b.add(6); b.add(1); b.sort(); System.out.println(b.list(0, 1));", "1 1",
+      ["1 6", "1 1", "6 1"], 1, "`scores[i]` 上一行已經被蓋掉了，舊的值只剩 `temp` 記得。"),
+    twist("sp2-static", "這個欄位", ["ScoreBoard.java", "    private int count;", "    private static int count;"], "ScoreBoard a = new ScoreBoard(\"A\", 5); ScoreBoard b = new ScoreBoard(\"B\", 5); a.add(9); a.add(9); b.add(1); System.out.println(a.getCount());", "3",
+      ["2", "3", "不能編譯"], 1, "`static` 是全部共用一份。`b` 加分數時，`a` 的 `count` 也跟著變。每個板子自己的東西不能用 `static`。"),
+    pick("sp2-arr-obj", "標記的這行會怎樣？", ["加進第一個板子", "NullPointerException", "越界"], 1, "`new ScoreBoard[3]` 只做了 3 個**格子**，裡面 0 個板子，每格都是 `null`。要先 `all[0] = new ScoreBoard(\"Amy\", 2);`。", "ScoreBoard[] all = new ScoreBoard[3];\nall[0].add(90);", [2]),
+    pick("sp2-alias", "印出多少？", ["1", "2"], 1, "沒有 `new`，所以只有一個板子，`a` 和 `b` 都指向它。", "ScoreBoard a = new ScoreBoard(\"Amy\", 2);\nScoreBoard b = a;\na.add(90);\nb.add(80);\nSystem.out.println(a.getCount());", [2, 5]),
+    step("看 code：這個名字是誰", "read"),
     {
-      type: "fill-table", id: "sh4-trace", title: "跑完之後是多少？",
-      code: "int left = 100, days = 0;\nwhile (left > 0) {\n    left -= 30;\n    days++;\n}\n\nString w = \"banana\";\nfor (int i = 0; i < w.length(); i++) { ... }", marks: [2, 8],
-      head: ["問題", "答案"],
-      rows: [
-        ["while 結束時，`days`", val("4")],
-        ["while 結束時，`left`", val("-20")],
-        ["for 最後一次進去時，`i`", val("5")],
-        ["for 總共跑幾次", val("6")],
-      ],
-      explain: "`left` 依序是 70、40、10、-20，到 -20 才停。`\"banana\"` 有 6 個字，位置是 0 到 5，所以條件是 `<`。",
+      type: "fill-table", id: "sp2-who", title: "標記的名字，是哪一種變數？活多久？",
+      code: "public void add(int score) {\n    if (count == scores.length) {\n        int[] bigger = new int[scores.length * 2];\n        for (int i = 0; i < count; i++) { ... }\n        scores = bigger;\n    }\n}\nprivate static int made = 0;",
+      head: ["名字", "哪一種", "活到什麼時候"],
+      rows: ([["scores", "欄位", "物件還在就在"], ["score", "參數", "方法結束"], ["bigger", "區域變數", "if 的大括號結束"], ["i", "區域變數", "for 結束"], ["made", "static 變數", "全部物件共用，一直都在"]]).map(([n, k, l]) => ["`" + n + "`", choose(k, ["欄位", "參數", "區域變數", "static 變數"]), choose(l, ["物件還在就在", "方法結束", "if 的大括號結束", "for 結束", "全部物件共用，一直都在"])]),
+      explain: "找「宣告在哪個大括號裡」，就知道活多久。",
     },
-    pick("sh4-infinite", "這個迴圈會怎樣？", ["跑 100 次", "停不下來", "一次都不跑"], 1, "`left` 從來沒有改變，條件永遠成立。要加 `left -= 30;`。", "int left = 100, days = 0;\nwhile (left > 0) {\n    days++;\n}", [3]),
-    pick("sh4-nested", "總共印出幾顆星？", ["3", "6", "9"], 1, "外圈走一步，內圈重新跑一輪：1 + 2 + 3 = 6。", "for (int i = 1; i <= 3; i++) {\n    for (int j = 1; j <= i; j++) {\n        System.out.print(\"*\");\n    }\n}", [2]),
-    step("找錯", "code"),
-    md(`打開 \`FindBugs.java\`，每個方法只有 **1 個錯**。看不出來就按 **🐞 Debug**，一步一步看變數。${CHECK}`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| 知道跑幾次 | 用 ${"`for`"} |
-| 只知道何時停 | 用 ${"`while`"} |
-| 讀到 -1 就停 | -1 叫 sentinel，不要算進去 |
-| 巢狀迴圈 | 外圈走一步，內圈重新跑完一輪 |`),
+    {
+      type: "fill-table", id: "sp2-sig", title: "收什麼？回傳什麼？", code: "ScoreBoard b = new ScoreBoard(\"Amy\", 2);",
+      head: ["呼叫", "收什麼型別", "回傳型別"],
+      rows: ([["new ScoreBoard(\"Bo\")", "String", "ScoreBoard"], ["b.add(90)", "int", "void"], ["b.average()", "沒有", "double"], ["b.list(0, 2)", "int, int", "String"], ["b.lowestIndex(1)", "int", "int"], ["ScoreBoard.getMade()", "沒有", "int"]]).map(([c, i, o]) => ["`" + c + "`", choose(i, ["沒有", "int", "int, int", "String", "String, int"]), choose(o, ["int", "double", "String", "void", "ScoreBoard"])]),
+    },
+    step("圖解：排序和搜尋", "read"),
+    md("先猜下一步長怎樣，再按。**一直問：哪一段已經確定了？**"),
+    viz(2),
+    {
+      type: "fill-table", id: "sp2-rounds", title: "從 6, 3, 8, 1 開始，這是誰？", head: ["第 1 輪結束後", "哪一種排序"],
+      rows: [["1, 3, 8, 6", choose("選擇", ["選擇", "插入"])], ["3, 6, 8, 1", choose("插入", ["選擇", "插入"])]],
+      explain: "選擇排序先把**最小的**換到前面。插入排序只把下一個（3）插進左邊排好的部分。",
+    },
+    viz(3),
+    pick("sp2-binary", "為什麼 binary search 一定要先排好？", ["不然會越界", "不然不知道該丟掉哪一半", "不然數字會重複"], 1, "中間太小就丟掉左邊。這只有在左邊都更小的時候才對。"),
   ],
 });
 
-// ---------- 5 ----------
-const l5 = lesson(5, {
-  title: "把算錢包成工具",
-  need: "到處都要算錢，寫成方法，不要每次重寫。",
-  goal: "Read a signature and predict which overload runs.",
-  techniques: ["parameters", "return types", "overloading", "pass by value"],
-  main: "Tools", test: "ToolsTest",
+// ---------- 3: the same job with an ArrayList ----------
+const p3 = problem(3, {
+  title: "同一件事，改用 ArrayList",
+  briefing: "分數會一直加、一直刪。同樣的想法，換一種容器。",
+  goal: "Translate array code to ArrayList code and delete, insert and replace without losing elements.",
+  techniques: ["add / get / set / remove", "removing in a loop", "Integer vs int", "for vs for-each"],
+  main: "Main", test: "ScoreListTest",
   files: [
-    file("Tools.java", r`
-public class Tools {
+    file("ScoreList.java", r`
+import java.util.ArrayList;
 
-    // TODO 1：收杯數，回傳 qty * 35
-    static int price(int qty) {
+public class ScoreList {
+    private ArrayList<Integer> scores;
+
+    /** 把陣列裡的分數全部放進清單。 */
+    public ScoreList(int[] start) {
+    }
+
+    /** 刪掉所有低於 min 的分數，回傳刪了幾個。 */
+    public int removeBelow(int min) {
         return 0;
     }
 
-    // TODO 2：收杯數和折扣，回傳 qty * 35 * rate
-    static double price(int qty, double rate) {
-        return 0;
+    /** 第一個搬到最後面。[1, 2, 3] 變成 [2, 3, 1]。空的就不用動。 */
+    public void rotate() {
     }
 
-    // TODO 3：收尺寸，內容是 "L" 回傳 45，否則回傳 35
-    static int price(String size) {
-        return 0;
+    /** 最低分搬到最前面，其他順序不變。[5, 1, 3] 變成 [1, 5, 3]。空的就不用動。 */
+    public void lowestToFront() {
     }
 
-    public static void main(String[] args) {
-        System.out.println(price(3));
-        System.out.println(price(2, 0.9));
-        System.out.println(price("L"));
-    }
-}
-`),
-    file("FindBugs.java", r`
-/* 每個方法只有 1 個錯。 */
-public class FindBugs {
-
-    // 1. hasA("tea") 應該是 true，卻得到 false
-    static boolean hasA(String w) {
-        for (int i = 0; i < w.length(); i++) {
-            if (w.substring(i, i + 1).equals("a")) {
-                return true;
-            } else {
-                return false;
-            }
-        }
+    /** 把第一個 oldScore 換成 newScore。有換到回傳 true，找不到回傳 false。 */
+    public boolean replace(int oldScore, int newScore) {
         return false;
     }
 
-    static void addTen(int n) {
-        n += 10;
+    /** 清單已經由小到大。把 score 插進正確的位置，插完還是由小到大。 */
+    public void insertSorted(int score) {
     }
 
-    // 2. withCup(5) 應該是 15，卻得到 5。只改 withCup。
-    static int withCup(int pay) {
-        addTen(pay);
-        return pay;
-    }
-}
-`),
-    file("ToolsTest.java", r`
-import tutor.Check;
-
-public class ToolsTest {
-    static void testQty() { Check.equal(105, Tools.price(3), "price(3)"); }
-    static void testRate() { Check.equal(63.0, Tools.price(2, 0.9), 0.001, "price(2, 0.9)"); }
-    static void testSize() {
-        Check.equal(45, Tools.price(new String("L")), "price(\"L\")");
-        Check.equal(35, Tools.price("M"), "price(\"M\")");
-    }
-    static void testHasA() {
-        Check.isTrue(FindBugs.hasA("tea"), "hasA(\"tea\") should be true");
-        Check.isTrue(!FindBugs.hasA("milk"), "hasA(\"milk\") should be false");
-    }
-    static void testWithCup() { Check.equal(15, FindBugs.withCup(5), "withCup(5)"); }
-}
-`, true),
-  ],
-  labels: { testQty: "TODO 1：price(int)", testRate: "TODO 2：price(int, double)", testSize: "TODO 3：price(String)", testHasA: "找錯 1：hasA", testWithCup: "找錯 2：withCup" },
-  hints: ["每個方法只要改 return 那一行；TODO 3 需要一個 if。", "找到就 return true。全部看完都沒有，才能 return false。", "方法拿到的是複製的值，`addTen` 改不到外面的 `pay`。"],
-  blocks: [
-    step("先寫", "code"),
-    md(`**需求**：到處都要算錢，寫成方法。三個方法都叫 \`price\`，但收的東西不同。\n\n打開 \`Tools.java\`，寫 TODO 1、2、3。${CHECK}`),
-    step("看 signature", "read"),
-    {
-      type: "fill-table", id: "sh5-over", title: "這行會呼叫哪一個？",
-      code: "static int    price(int qty)               // 1\nstatic double price(int qty, double rate)  // 2\nstatic int    price(String size)           // 3", marks: [1, 2, 3],
-      head: ["呼叫", "給了什麼型別", "呼叫哪一個", "回傳型別"],
-      rows: (["1|price(3)|int|int", "2|price(2, 0.9)|int, double|double", "3|price(\"L\")|String|int", "不能編譯|price(2.0)|double|不能編譯", "不能編譯|price(\"L\", 2)|String, int|不能編譯"]).map((s) => {
-        const [which, call, given, ret] = s.split("|");
-        return ["`" + call + "`", args(given, ["int", "double", "String", "int, double", "String, int"]), args(which, ["1", "2", "3", "不能編譯"]), type(ret, ["不能編譯"])];
-      }),
-      explain: "Java 看參數的**數量、型別、順序**。`2.0` 是 `double`，不會自動變成 `int`，所以沒有版本符合。",
-    },
-    pick("sh5-ret", "這行可以編譯嗎？", ["可以", "不行，回傳的是 double"], 1, "`price(2, 0.9)` 回傳 `double`，不能直接存進 `int`。", "int x = price(2, 0.9);", [1]),
-    pick("sh5-onlyret", "只改回傳型別，可以算 overloading 嗎？", ["可以", "不行，不能編譯"], 1, "`price(3)` 這樣呼叫時，Java 分不出你要哪一個。參數一定要不同。", "static int    price(int qty)\nstatic double price(int qty)", [1, 2]),
-    pick("sh5-copy", "跑完標記的這行，`x` 是多少？", ["5", "15"], 0, "方法拿到的是**複製**的值，改 `n` 不會改到 `x`。", "static void addTen(int n) { n += 10; }\n\nint x = 5;\naddTen(x);", [4]),
-    step("找錯", "code"),
-    md(`打開 \`FindBugs.java\`，修好 \`hasA\` 和 \`withCup\`。${CHECK}`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| ${"`void`"} | 沒有回傳值，不能存進變數 |
-| ${"`return`"}、${"`println`"} | 前者把值交回去，後者只是印出來 |
-| parameter、argument | 定義時的名字、呼叫時給的值 |
-| ${"`static`"} 方法 | 不用先 ${"`new`"} |
-| 方法裡宣告的變數 | 方法結束就不能用了（scope） |
-| 方法 A 呼叫 B | B 跑完，才回到 A 繼續 |
-| ${"`/** ... */`"} | Javadoc，寫清楚收什麼、回傳什麼 |
-| 前置、後置條件 | 呼叫前要成立的事、執行後保證的事 |`),
-  ],
-});
-
-// ---------- 6 ----------
-const l6 = lesson(6, {
-  title: "一杯飲料有自己的資料",
-  need: "每杯都有口味和容量，把它們放在一起，寫成 class。",
-  goal: "Separate class from object and write a small class.",
-  techniques: ["new", "constructor and this", "private and getters", "references", "static"],
-  main: "Main", test: "CupTest",
-  files: [
-    file("Main.java", r`
-public class Main {
-
-    // TODO 1：把 null 換成 new Cup("tea", 300)
-    static Cup makeTea() {
+    /** 回傳一個「新的」清單，順序相反。原本的不能變。 */
+    public ArrayList<Integer> backwards() {
         return null;
     }
 
-    // TODO 2：做一杯 milk，200 ml
-    static Cup makeMilk() {
-        return null;
-    }
-
-    public static void main(String[] args) {
-        Cup a = makeTea();
-        Cup b = makeMilk();
-        System.out.println(a);
-        System.out.println(b);
-    }
+    public String toString() { return "" + scores; }
 }
 `),
-    file("Cup.java", r`
-public class Cup {
-    // TODO 5：兩個欄位最前面都加上 private
-    String flavor;
-    int ml;
-    private static int made = 0;
-
-    public Cup(String flavor, int ml) {
-        // TODO 3：把參數 flavor 存進這個杯子：this.flavor = flavor;
-        // TODO 4：用同樣的方法存 ml
-
-        // TODO 9：加一行 made++;
-    }
-
-    // TODO 6：ml 減掉 n
-    public void drink(int n) {
-    }
-
-    // TODO 7：回傳 ml
-    public int getMl() {
-        return 0;
-    }
-
-    // TODO 8：回傳 flavor + " " + ml
-    public String label() {
-        return "";
-    }
-
-    // TODO 10：回傳 made
-    public static int getMade() {
-        return 0;
-    }
-}
-`),
-    file("Straw.java", r`
-/* 找錯：new Straw("red").color 應該是 "red"，卻是 null。只有 1 個錯。 */
-public class Straw {
-    String color;
-
-    public Straw(String color) {
-        color = color;
-    }
-}
-`),
-    file("CupTest.java", r`
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import tutor.Check;
-
-public class CupTest {
-    static Object field(Cup c, String name) {
-        try {
-            Field f = Cup.class.getDeclaredField(name);
-            f.setAccessible(true);
-            return f.get(c);
-        } catch (Exception e) {
-            throw new AssertionError("Cup needs a field named " + name);
-        }
-    }
-    static void testNew() {
-        Cup a = Main.makeTea();
-        Cup b = Main.makeMilk();
-        Check.isTrue(a != null && b != null, "makeTea() and makeMilk() must return a new Cup, not null");
-        Check.notSame(a, b, "tea and milk must be two different cups");
-    }
-    static void testConstructor() {
-        Cup a = new Cup("tea", 300);
-        Check.equal("tea", field(a, "flavor"), "new Cup(\"tea\", 300).flavor");
-        Check.equal(300, field(a, "ml"), "new Cup(\"tea\", 300).ml");
-    }
-    static void testPrivate() {
-        for (String n : new String[]{"flavor", "ml"}) {
-            try {
-                Check.isTrue(Modifier.isPrivate(Cup.class.getDeclaredField(n).getModifiers()), n + " is not private yet");
-            } catch (NoSuchFieldException e) {
-                throw new AssertionError("Cup needs a field named " + n);
-            }
-        }
-    }
-    static void testDrink() {
-        Cup a = new Cup("tea", 300);
-        Cup b = new Cup("milk", 200);
-        a.drink(100);
-        Check.equal(200, a.getMl(), "a.getMl() after a.drink(100)");
-        Check.equal(200, b.getMl(), "b.getMl() (b did not drink)");
-    }
-    static void testLabel() { Check.equal("tea 300", new Cup("tea", 300).label(), "label()"); }
-    static void testMade() {
-        int before = Cup.getMade();
-        new Cup("tea", 300);
-        new Cup("milk", 200);
-        Check.equal(before + 2, Cup.getMade(), "Cup.getMade() after two more cups");
-    }
-    static void testStraw() { Check.equal("red", new Straw("red").color, "new Straw(\"red\").color"); }
-}
-`, true),
-  ],
-  labels: { testNew: "TODO 1、2：new 出兩個杯子", testConstructor: "TODO 3、4：一做出來就有值", testPrivate: "TODO 5：欄位是 private", testDrink: "TODO 6、7：喝掉 a，b 不變", testLabel: "TODO 8：label", testMade: "TODO 9、10：總共做了幾個", testStraw: "找錯：Straw" },
-  hints: ["`return new Cup(\"tea\", 300);`", "左邊 `this.ml` 是杯子的欄位，右邊 `ml` 是傳進來的參數。", "`made` 是 static，全部杯子共用一個。"],
-  visualizations: [{ type: "trace", title: "模板和杯子", traceId: "cup-objects" }],
-  blocks: [
-    step("模板和杯子", "read"),
-    md("**需求**：每杯都有口味和容量。用一堆分開的變數會亂，所以把它們放在一起。"),
-    pick("sh6-zero", "只有下面這段 code 時，現在有幾個杯子？", ["0 個", "1 個"], 0, "`class` 只是**模板**，規定每個杯子都有 `flavor` 和 `ml`。", "class Cup {\n    String flavor;\n    int ml;\n}"),
-    pick("sh6-new", "哪個字真的做出一個杯子？", ["`Cup`", "`a`", "`new`"], 2, "`new` 做出 object。`a` 只是指向它的變數。", "Cup a = new Cup(\"tea\", 300);", [1]),
-    md("一步一步看模板怎麼變成杯子："),
-    viz(0),
-    step("用模板做 object", "code"),
-    md(`怎麼用這張模板做出一個 object？\n\n打開 \`Main.java\`，寫 **TODO 1、2**，先過第一個測試就好。`),
-    step("一做出來就有值", "code"),
-    md("怎麼讓杯子一做出來就有口味和容量？\n\n打開 `Cup.java`，寫 **TODO 3、4**。"),
-    pick("sh6-this", "標記的這行，`this.ml` 是誰？", ["傳進來的參數", "這個杯子的欄位"], 1, "左邊是杯子的欄位，右邊的 `ml` 是參數。", "Cup(String flavor, int ml) {\n    this.flavor = flavor;\n    this.ml = ml;\n}", [3]),
-    step("叫杯子做事", "code"),
-    md("1. 不想讓外面亂改怎麼辦？寫 **TODO 5**。\n2. 怎麼叫某一個杯子做事？寫 **TODO 6、7、8**。"),
-    pick("sh6-private", "在別的 class 寫這行可以嗎？", ["可以", "不能編譯"], 1, "`private` 只有 `Cup` 自己能用。外面要看，就用 `a.getMl()`。", "a.ml = 5;", [1]),
-    step("全部共用一個數字", "code"),
-    md("想知道總共做了幾個杯子。這個數字屬於一個杯子，還是全部？\n\n寫 **TODO 9、10**。"),
-    pick("sh6-static", "`getMade()` 是 `static`，要怎麼呼叫？", ["`Cup.getMade()`", "`new getMade()`"], 0, "`static` 屬於整個 class，所以用 class 的名字。"),
-    step("看 code 回答", "read"),
-    {
-      type: "fill-table", id: "sh6-ref", title: "從上往下跑，每一行之後是多少？",
-      code: "Cup a = new Cup(\"tea\", 300);\nCup b = new Cup(\"milk\", 200);\na.drink(100);\nCup c = a;\nc.drink(50);", marks: [3, 4, 5],
-      head: ["跑完", "問", "答案"],
-      rows: [
-        ["第 3 行", "`a.getMl()`", val("200")],
-        ["第 3 行", "`b.getMl()`", val("200")],
-        ["第 4 行", "總共幾個杯子", val("2")],
-        ["第 5 行", "`a.getMl()`", val("150")],
-      ],
-      explain: "沒有 `new` 就沒有新杯子。`c` 和 `a` 指向同一個，所以從 `c` 喝，`a` 也會變少。",
-    },
-    {
-      type: "fill-table", id: "sh6-sig", title: "Cup 的 signature",
-      head: ["code", "收什麼型別", "回傳型別"],
-      rows: [
-        ["`new Cup(\"tea\", 300)`", args("String, int", ["沒有", "int", "String", "String, int"]), type("Cup", ["Cup"])],
-        ["`a.drink(100)`", args("int", ["沒有", "int", "String", "String, int"]), type("void")],
-        ["`a.getMl()`", args("沒有", ["沒有", "int", "String", "String, int"]), type("int")],
-        ["`a.label()`", args("沒有", ["沒有", "int", "String", "String, int"]), type("String")],
-      ],
-    },
-    step("找錯", "code"),
-    md(`打開 \`Straw.java\`，只有 **1 個錯**。${CHECK}\n\n**停一下**：全部通過後，按 **↺ Reset**，不看前面再寫一次 \`Cup\`。做得到再進下一關。`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| 沒設定的欄位 | 數字是 0、${"`boolean`"} 是 ${"`false`"}、物件是 ${"`null`"} |
-| 完全沒寫 constructor | Java 送一個空的；自己寫了就不送 |
-| constructor | 名字和 class 一樣，沒有回傳型別 |
-| 兩個 constructor | 參數不同就可以，也是 overloading；${"`this(flavor, 500)`"} 可以呼叫另一個 |
-| getter、setter | 一個看，一個改 |
-| ${"`static`"} 方法 | 不能用 ${"`this`"} |
-| 把物件傳進方法 | 方法改的是同一個物件 |`),
-  ],
-});
-
-const CUP = r`
-public class Cup {
-    private String flavor;
-    private int ml;
-
-    public Cup(String flavor, int ml) {
-        this.flavor = flavor;
-        this.ml = ml;
-    }
-
-    public void drink(int n) { ml -= n; }
-    public int getMl() { return ml; }
-    public String getFlavor() { return flavor; }
-    public String label() { return flavor + " " + ml; }
-}
-`;
-
-// ---------- 7 ----------
-const l7 = lesson(7, {
-  title: "一張訂單有很多杯",
-  need: "客人會加點、換口味、取消，訂單要裝得下很多杯。",
-  goal: "Pick array or ArrayList from the need, then add, read, replace, remove and loop.",
-  techniques: ["array vs ArrayList", "add / get / set / remove", "for vs for-each", "removing in a loop"],
-  main: "Main", test: "OrderTest",
-  files: [
-    file("Order.java", r`
-import java.util.ArrayList;
-
-public class Order {
-    private ArrayList<Cup> cups = new ArrayList<Cup>();
-
-    // TODO 1：客人點一杯，加在最後面
-    public void addCup(Cup c) {
-    }
-
-    // TODO 2：這杯要最先做，加在最前面（位置 0）
-    public void addFirst(Cup c) {
-    }
-
-    // TODO 3：總共幾杯
-    public int count() {
-        return 0;
-    }
-
-    // TODO 4：看第 i 杯
-    public Cup getCup(int i) {
-        return null;
-    }
-
-    // TODO 5：第 i 杯換成 c
-    public void change(int i, Cup c) {
-    }
-
-    // TODO 6：取消第 i 杯，並回傳被取消的那杯
-    public Cup cancel(int i) {
-        return null;
-    }
-
-    // TODO 7：全部共幾 ml。不需要位置，用 for-each
-    public int totalMl() {
-        int total = 0;
-
-        return total;
-    }
-
-    // TODO 8：每杯一行，前面加編號："1. tea 300\n2. milk 200\n"
-    //         需要位置，用 for
-    public String numbered() {
-        String r = "";
-
-        return r;
-    }
-
-    // TODO 9：這個口味在第幾個位置？找不到回傳 -1
-    public int find(String flavor) {
-        return -1;
-    }
-
-    // TODO 10：刪掉所有 0 ml 的空杯，從後面往前
-    public void removeEmpty() {
-    }
-}
-`),
-    file("FindBugs.java", r`
-import java.util.ArrayList;
-
-/* 每個方法只有 1 個錯。 */
-public class FindBugs {
-
-    // 1. 應該全部變成 0，卻沒有變
-    static void reset(int[] sales) {
-        for (int x : sales) {
-            x = 0;
-        }
-    }
-
-    // 2. [5, 3, 1] 刪掉「數字 1」應該剩 [5, 3]，卻剩 [5, 1]
-    static void removeOne(ArrayList<Integer> nums) {
-        nums.remove(1);
-    }
-
-    // 3. 應該拿到最後一個，卻越界
-    static String last(ArrayList<String> names) {
-        return names.get(names.size());
-    }
-}
-`),
-    file("Cup.java", CUP, true),
     file("Main.java", r`
 public class Main {
     public static void main(String[] args) {
-        Order o = new Order();
-        o.addCup(new Cup("tea", 300));
-        o.addCup(new Cup("milk", 200));
-        o.addFirst(new Cup("cocoa", 250));
-        System.out.print(o.numbered());
-        System.out.println(o.count() + " cups, " + o.totalMl() + " ml");
+        ScoreList s = new ScoreList(new int[]{70, 40, 30, 90});
+        System.out.println(s.removeBelow(60) + " removed: " + s);
+        s.insertSorted(80);
+        System.out.println(s);
+        System.out.println(s.backwards());
     }
 }
 `),
-    file("OrderTest.java", r`
-import java.util.ArrayList;
-import java.util.Arrays;
+    file("ScoreListTest.java", r`
 import tutor.Check;
 
-public class OrderTest {
-    static Order order(int... mls) {
-        Order o = new Order();
-        for (int i = 0; i < mls.length; i++) o.addCup(new Cup("c" + i, mls[i]));
-        return o;
+public class ScoreListTest {
+    static ScoreList of(int... s) { return new ScoreList(s); }
+
+    static void testConstructor() { Check.equal("[70, 40, 90]", of(70, 40, 90).toString(), "new ScoreList({70, 40, 90})"); }
+    static void testRemoveBelow() {
+        ScoreList s = of(70, 40, 30, 90, 10);
+        Check.equal(3, s.removeBelow(60), "removeBelow(60) returns");
+        Check.equal("[70, 90]", s.toString(), "after removeBelow(60) on 70, 40, 30, 90, 10");
     }
-    static String at(Order o, int i) {
-        Cup c = o.getCup(i);
-        return c == null ? "null" : c.getFlavor();
+    static void testRotate() {
+        ScoreList s = of(1, 2, 3);
+        s.rotate();
+        Check.equal("[2, 3, 1]", s.toString(), "after rotate()");
+        ScoreList e = of();
+        e.rotate();
+        Check.equal("[]", e.toString(), "rotate() on an empty list");
     }
-    static void testAdd() {
-        Order o = order(300, 200);
-        Check.equal(2, o.count(), "count() after two addCup");
-        Check.equal("c0", at(o, 0), "getCup(0)");
-        Check.equal("c1", at(o, 1), "getCup(1)");
+    static void testLowest() {
+        ScoreList s = of(5, 1, 3);
+        s.lowestToFront();
+        Check.equal("[1, 5, 3]", s.toString(), "after lowestToFront() on 5, 1, 3");
+        ScoreList e = of();
+        e.lowestToFront();
+        Check.equal("[]", e.toString(), "lowestToFront() on an empty list");
     }
-    static void testAddFirst() {
-        Order o = order(300, 200);
-        o.addFirst(new Cup("first", 100));
-        Check.equal(3, o.count(), "count() after addFirst");
-        Check.equal("first", at(o, 0), "getCup(0) after addFirst");
-        Check.equal("c0", at(o, 1), "getCup(1) after addFirst");
+    static void testReplace() {
+        ScoreList s = of(1000, 2000, 2000);
+        Check.isTrue(s.replace(2000, 5), "replace(2000, 5) should be true");
+        Check.equal("[1000, 5, 2000]", s.toString(), "after replace(2000, 5)");
+        Check.isTrue(!s.replace(7, 8), "replace(7, 8) should be false");
     }
-    static void testChange() {
-        Order o = order(300, 200, 100);
-        o.change(1, new Cup("new", 400));
-        Check.equal(3, o.count(), "count() after change");
-        Check.equal("new", at(o, 1), "getCup(1) after change");
+    static void testInsertSorted() {
+        ScoreList s = of(10, 30);
+        s.insertSorted(20);
+        s.insertSorted(5);
+        s.insertSorted(40);
+        Check.equal("[5, 10, 20, 30, 40]", s.toString(), "after inserting 20, 5, 40 into 10, 30");
     }
-    static void testCancel() {
-        Order o = order(300, 200, 100);
-        Cup gone = o.cancel(1);
-        Check.equal("c1", gone == null ? "null" : gone.getFlavor(), "cancel(1) returns");
-        Check.equal(2, o.count(), "count() after cancel");
-        Check.equal("c2", at(o, 1), "getCup(1) after cancel(1)");
+    static void testBackwards() {
+        ScoreList s = of(1, 2, 3);
+        Check.equal("[3, 2, 1]", "" + s.backwards(), "backwards()");
+        Check.equal("[1, 2, 3]", s.toString(), "the original after backwards()");
     }
-    static void testTotal() { Check.equal(600, order(300, 200, 100).totalMl(), "totalMl()"); }
-    static void testNumbered() { Check.equal("1. c0 300\n2. c1 200\n", order(300, 200).numbered(), "numbered()"); }
-    static void testFind() {
-        Order o = order(300, 200, 100);
-        Check.equal(2, o.find(new String("c2")), "find(\"c2\")");
-        Check.equal(-1, o.find("zzz"), "find(\"zzz\")");
-    }
-    static void testRemoveEmpty() {
-        Order o = order(300, 0, 0, 200);
-        o.removeEmpty();
-        Check.equal(2, o.count(), "count() after removeEmpty on 300, 0, 0, 200");
-        Check.equal("c3", at(o, 1), "getCup(1) after removeEmpty");
-    }
-    static void testReset() {
-        int[] a = {5, 8, 3};
-        FindBugs.reset(a);
-        Check.equal(new int[]{0, 0, 0}, a, "after reset");
-    }
-    static void testRemoveOne() {
-        ArrayList<Integer> n = new ArrayList<Integer>(Arrays.asList(5, 3, 1));
-        FindBugs.removeOne(n);
-        Check.equal(new ArrayList<Integer>(Arrays.asList(5, 3)), n, "after removeOne");
-    }
-    static void testLast() { Check.equal("Cy", FindBugs.last(new ArrayList<String>(Arrays.asList("Amy", "Bo", "Cy"))), "last"); }
 }
 `, true),
   ],
-  labels: { testAdd: "TODO 1、3、4：加、數、看", testAddFirst: "TODO 2：插到最前面", testChange: "TODO 5：換掉一杯", testCancel: "TODO 6：取消一杯", testTotal: "TODO 7：總 ml", testNumbered: "TODO 8：加編號", testFind: "TODO 9：找口味", testRemoveEmpty: "TODO 10：刪空杯", testReset: "找錯 1：reset", testRemoveOne: "找錯 2：removeOne", testLast: "找錯 3：last" },
-  hints: ["TODO 1 到 6 都只要一行：`cups.` 後面接 `add`、`size`、`get`、`set`、`remove`。", "TODO 6 可以直接 `return cups.remove(i);`，因為 `remove` 會回傳被刪掉的那杯。", "TODO 9 比口味要用 `equals`：`cups.get(i).getFlavor().equals(flavor)`", "TODO 10：`for (int i = cups.size() - 1; i >= 0; i--)`"],
+  labels: { testConstructor: "constructor：陣列變清單", testRemoveBelow: "removeBelow：連在一起也要刪乾淨", testRotate: "rotate", testLowest: "lowestToFront", testReplace: "replace：大數字也要對", testInsertSorted: "insertSorted：最前、中間、最後", testBackwards: "backwards：原本的不變" },
+  hints: [
+    "constructor：欄位現在是 null。要先有清單，才能 add。",
+    "removeBelow：刪掉一個後，後面的往前補。從哪一邊走才不會漏？",
+    "`remove(位置)` 會把刪掉的東西還給你，可以直接拿去 `add`。",
+    "insertSorted：一直往後走，直到遇到不比它小的，或走到底。",
+  ],
   visualizations: [
     { type: "array-list", title: "ArrayList：按一個方法，看清單怎麼變" },
-    { type: "array-algo", title: "邊走邊刪：為什麼要從後面？", algorithms: ["remove-forward", "remove-backward"] },
+    { type: "array-algo", title: "邊走邊刪", algorithms: ["remove-forward", "remove-backward"] },
   ],
   blocks: [
-    step("為什麼需要它", "read"),
-    md("**需求 1**：一張訂單有 3 杯。可以寫 `Cup c1, c2, c3;`。那 30 杯呢？\n\n需要**一個名字管很多杯**，所以用 array。"),
-    {
-      type: "fill-table", id: "sh7-array", title: "只存了一杯，現在是什麼情況？", code: "Cup[] cups = new Cup[3];\ncups[0] = new Cup(\"tea\", 300);", marks: [1, 2],
-      head: ["問", "答案"],
-      rows: [["有幾個杯子", val("1")], ["`cups.length`", val("3")], ["`cups[1]`", val("null")]],
-      explain: "`new Cup[3]` 是做出 3 個**格子**，不是 3 個杯子。沒放東西的格子是 `null`。",
-    },
-    md("**需求 2**：客人又加點第 4 杯。"),
-    pick("sh7-full", "標記的這行會怎樣？", ["自動變成 4 格", "執行時越界"], 1, "array 做好後，長度不能變。數量會變，就改用 **ArrayList**。", "Cup[] cups = new Cup[3];\ncups[3] = new Cup(\"milk\", 200);", [2]),
-    {
-      type: "fill-table", id: "sh7-which", title: "用哪一個？", head: ["情況", "用"],
-      rows: [
-        ["一週 7 天的銷量", args("array", ["array", "ArrayList"])],
-        ["會加點、會取消的訂單", args("ArrayList", ["array", "ArrayList"])],
-      ],
-    },
-    step("怎麼加、怎麼刪", "read"),
-    md("先猜清單會變怎樣，再按。看三件事：**收什麼、回傳什麼、後面的有沒有移動**。"),
+    step("先寫：放進去、刪掉", "code"),
+    md("寫 constructor、`removeBelow`、`rotate`、`lowestToFront`。\n\n先想：和上一題的 array 比，**哪些步驟不見了？**（不用自己變大、不用 `count`）"),
+    step("圖解（卡住再看）", "read"),
+    md("看三件事：**收什麼、回傳什麼、後面的有沒有移動**。"),
     viz(0),
-    step("寫 Order", "code"),
-    md(`打開 \`Order.java\`，寫 **TODO 1 到 6**。每一個都只要一行。先用中文說要做什麼，再寫。\n\n| 需求 | 先想 |\n| --- | --- |\n| 1 客人點一杯 | 加在哪裡？ |\n| 2 這杯要最先做 | 後面的會怎樣？ |\n| 3 總共幾杯 | 回傳什麼型別？ |\n| 4 看第 i 杯 | 清單會變少嗎？ |\n| 5 換口味 | 數量會變嗎？ |\n| 6 取消 | 後面的位置會怎樣？ |`),
-    pick("sh7-nonew", "如果欄位少了 `= new ArrayList<Cup>()`，加第一杯時會怎樣？", ["正常加入", "NullPointerException"], 1, "`cups` 是 `null`，根本沒有清單。這和做杯子要 `new` 是同一件事。", "private ArrayList<Cup> cups;", [1]),
-    step("走過每一杯", "code"),
-    md("先問一句：**我需要知道位置嗎？** 不需要用 for-each，需要用 for。\n\n```java\nfor (Cup c : cups) { ... c.getMl() ... }\n\nfor (int i = 0; i < cups.size(); i++) { ... cups.get(i) ... }\n```\n\n寫 **TODO 7、8、9**。"),
-    step("邊走邊刪", "code"),
-    md("空杯要全部刪掉。先看從前面刪會發生什麼事，再寫 **TODO 10**。"),
     viz(1),
-    step("看 signature", "read"),
+    step("先寫：找、換、插", "code"),
+    md("寫 `replace`、`insertSorted`、`backwards`。"),
+    step("改一行", "code"),
+    md(TWIST_INTRO),
+    twist("sp3-no-new", "constructor 裡，把這行刪掉，", ["ScoreList.java", "    public ScoreList(int[] start) {\n        scores = new ArrayList<Integer>();\n", "    public ScoreList(int[] start) {\n"], "new ScoreList(new int[]{1});", "NullPointerException",
+      ["一樣", "NullPointerException", "不能編譯"], 1, "欄位只是一個變數，裡面是 `null`，沒有清單可以 `add`。和上一題的陣列是同一件事。"),
+    twist("sp3-forward", "`removeBelow` 改成從前面走，", ["ScoreList.java", "int i = scores.size() - 1; i >= 0; i--", "int i = 0; i < scores.size(); i++"], "ScoreList s = new ScoreList(new int[]{70, 40, 30, 90}); s.removeBelow(60); System.out.println(s);", "[70, 30, 90]",
+      ["[70, 90]", "[70, 30, 90]", "越界"], 1, "刪掉 40 後，30 補到同一個位置，但 `i` 又加 1，剛好跳過它。"),
+    twist("sp3-eq", "`replace` 裡", ["ScoreList.java", "scores.get(i).equals(oldScore)", "scores.get(i) == Integer.valueOf(oldScore)"], "System.out.println(new ScoreList(new int[]{2000}).replace(2000, 5));", "false",
+      ["true", "false", "不能編譯"], 1, "`Integer` 是物件，`==` 問的是同一個物件嗎。內容一樣也可能是 `false`，要用 `equals`。"),
+    twist("sp3-set-add", "`replace` 裡", ["ScoreList.java", "scores.set(i, newScore);", "scores.add(i, newScore);"], "ScoreList s = new ScoreList(new int[]{1, 2}); s.replace(2, 9); System.out.println(s);", "[1, 9, 2]",
+      ["[1, 9]", "[1, 9, 2]", "[1, 2, 9]"], 1, "`set` 是換掉，數量不變。`add(位置, 東西)` 是插進去，後面的往後移。"),
+    twist("sp3-order", "`insertSorted` 的條件交換順序，", ["ScoreList.java", "i < scores.size() && scores.get(i) < score", "scores.get(i) < score && i < scores.size()"], "new ScoreList(new int[]{10}).insertSorted(40);", "IndexOutOfBoundsException",
+      ["一樣", "插到最後時越界", "停不下來"], 1, "`&&` 從左邊先看。先問 `i` 還在範圍裡，才可以 `get(i)`。"),
+    twist("sp3-each", "`backwards` 裡", ["ScoreList.java", "            r.add(0, s);", "            r.add(s);"], "System.out.println(new ScoreList(new int[]{1, 2, 3}).backwards());", "[1, 2, 3]",
+      ["[3, 2, 1]", "[1, 2, 3]", "[3, 3, 3]"], 1, "每次都放最前面才會反過來。放最後面，順序不變。"),
+    twist("sp3-int", "欄位", ["ScoreList.java", "    private ArrayList<Integer> scores;", "    private ArrayList<int> scores;"], "", "compile",
+      ["一樣", "不能編譯"], 1, "`<>` 裡只能放 class。`int` 要寫成 `Integer`。"),
+    step("看 code：signature", "read"),
     {
-      type: "fill-table", id: "sh7-sig", title: "每一題都從 [Amy, Bo, Cy] 重新開始", code: "ArrayList<String> names;   // [Amy, Bo, Cy]",
-      head: ["呼叫", "收什麼型別", "回傳型別", "之後的清單"],
-      rows: ([
-        ["names.add(\"Di\")", "String", "boolean", "Amy, Bo, Cy, Di"],
-        ["names.add(1, \"Di\")", "int, String", "void", "Amy, Di, Bo, Cy"],
-        ["names.set(1, \"Di\")", "int, String", "String", "Amy, Di, Cy"],
-        ["names.get(1)", "int", "String", "Amy, Bo, Cy"],
-        ["names.remove(1)", "int", "String", "Amy, Cy"],
-        ["names.remove(\"Bo\")", "Object", "boolean", "Amy, Cy"],
-      ]).map(([call, a, b, c]) => ["`" + call + "`", args(a, a === "Object" ? ["int", "Object", "int, String"] : a === "String" ? ["int", "String", "int, String"] : ["int", "String", "int, String"]), type(b), val(c, `[${c}]`)]),
+      type: "fill-table", id: "sp3-sig", title: "每一行都從 [Amy, Bo, Cy] 重新開始", code: "ArrayList<String> names;   // [Amy, Bo, Cy]",
+      head: ["呼叫", "收什麼型別", "回傳型別", "數量"],
+      rows: ([["names.add(\"Di\")", "String", "boolean", "多 1"], ["names.add(1, \"Di\")", "int, String", "void", "多 1"], ["names.set(1, \"Di\")", "int, String", "String", "不變"], ["names.get(1)", "int", "String", "不變"], ["names.remove(1)", "int", "String", "少 1"], ["names.remove(\"Bo\")", "Object", "boolean", "少 1"], ["names.size()", "沒有", "int", "不變"]]).map(([c, i, o, n]) => ["`" + c + "`", choose(i, ["沒有", "int", i === "Object" ? "Object" : "String", "int, String"]), choose(o, ["int", "String", "boolean", "void"]), choose(n, ["多 1", "不變", "少 1"])]),
       explain: "`remove` 有兩個版本：給 `int` 是**位置**，回傳被刪的東西；給物件是**內容**，回傳有沒有刪到。這就是 overloading。",
     },
     {
-      type: "fill-table", id: "sh7-compare", title: "同樣的需求，array 和 ArrayList 怎麼寫？", head: ["需求", "array：a", "ArrayList：list"],
-      rows: [
-        ["有幾個", val("a.length"), val("list.size()")],
-        ["看位置 i", val("a[i]"), val("list.get(i)")],
-        ["位置 i 換成 x", val("a[i] = x"), val("list.set(i, x)")],
-        ["最後一個", val("a[a.length - 1]"), val("list.get(list.size() - 1)")],
-        ["加一個 x", "沒有方法，長度固定", val("list.add(x)")],
-      ],
+      type: "fill-table", id: "sp3-pair", title: "同一件事，兩種寫法", head: ["我想要", "array：a", "ArrayList：list"],
+      rows: ([["知道有幾個", "a.length", "list.size()", ["a.length", "a.length()", "a.size()"], ["list.length", "list.length()", "list.size()"]], ["看位置 i", "a[i]", "list.get(i)", ["a[i]", "a.get(i)", "a(i)"], ["list[i]", "list.get(i)", "list.set(i)"]], ["位置 i 換成 x", "a[i] = x", "list.set(i, x)", ["a[i] = x", "a.set(i, x)", "a[i] == x"], ["list[i] = x", "list.set(i, x)", "list.add(i, x)"]], ["多放一個 x", "要換更大的陣列", "list.add(x)", ["a.add(x)", "要換更大的陣列", "a[a.length] = x"], ["list.add(x)", "list.set(x)", "list[x]"]]] as [string, string, string, string[], string[]][]).map(([w, a, l, ao, lo]) => [w, choose(a, ao), choose(l, lo)]),
     },
-    step("找錯", "code"),
-    md(`打開 \`FindBugs.java\`，每個方法只有 **1 個錯**。${CHECK}`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| ${"`a.length`"}、${"`s.length()`"}、${"`list.size()`"} | array 沒括號，String 有括號，ArrayList 換名字 |
-| ${"`new int[3]`"} | 三格都是 0 |
-| ${"`{5, 8, 3}`"} | 直接給內容的寫法 |
-| ${"`ArrayList<Integer>`"} | 不能寫 ${"`ArrayList<int>`"} |
-| ${"`list.get(i)`"}、${"`s.indexOf(x)`"} | 給位置拿東西、給東西拿位置 |
-| for-each 裡刪東西 | 可能出錯，不要這樣做 |
-| 平行陣列 | 兩個 array 靠同一個位置對應，容易亂；改用 class |`),
   ],
 });
 
-// ---------- 8 ----------
-const l8 = lesson(8, {
-  title: "找資料、排名次",
-  need: "四天的銷量，要找最高、找某個數字、由小排到大。",
-  goal: "Say what the array looks like after each round of a search or sort.",
-  techniques: ["max", "linear search", "binary search", "selection sort", "insertion sort"],
-  main: "Search", test: "SearchTest",
+// ---------- 4: 2D ----------
+const p4 = problem(4, {
+  title: "座位表 Seats",
+  briefing: "2D array 放 String：空位是 null，找人、換名字、整排整欄。",
+  goal: "Traverse by row, by column and diagonally, and compare objects that may be null.",
+  techniques: ["new String[r][c]", "nested traversal", "null-safe equals", "row vs column"],
+  main: "Main", test: "SeatsTest",
   files: [
-    file("Search.java", r`
-import java.util.Arrays;
+    file("Seats.java", r`
+public class Seats {
+    private String[][] seats;   // null 是空位
 
-public class Search {
+    /** rows 列、cols 欄，全部是空位。 */
+    public Seats(int rows, int cols) {
+    }
 
-    static int max(int[] a) {
-        // TODO 1：宣告 int max，先存 a[0]
-        // TODO 2：用 for-each 走一遍，x 比 max 大就更新 max
-        // TODO 3：回傳 max
+    /** 直接用排好的座位表。 */
+    public Seats(String[][] start) {
+        seats = start;
+    }
+
+    /** 坐到第一個空位（一列一列找）。坐到回傳 true，全滿回傳 false。 */
+    public boolean sit(String name) {
+        return false;
+    }
+
+    /** 坐在哪裡？例如 "1,2"。找不到回傳 "none"。 */
+    public String find(String name) {
+        return "";
+    }
+
+    /** 第 col 欄坐了幾個人。 */
+    public int inColumn(int col) {
         return 0;
     }
 
-    static int find(int[] a, int target) {
-        // TODO 4：從頭找，a[i] 等於 target 就回傳 i
-        // TODO 5：全部看完都沒有，才回傳 -1
+    /** 哪一列坐最多人？一樣多就選前面的。 */
+    public int fullestRow() {
         return 0;
     }
 
-    static void selectionSort(int[] a) {
-        for (int i = 0; i < a.length - 1; i++) {
-            int min = i;
-            for (int j = i + 1; j < a.length; j++) {
-                // TODO 6：a[j] 比 a[min] 小，就把 min 改成 j
-
-            }
-            // TODO 7：用 int temp 交換 a[i] 和 a[min]
-
-        }
-    }
-
-    public static void main(String[] args) {
-        int[] q = {6, 3, 8, 1};
-        System.out.println(max(q));
-        System.out.println(find(q, 8));
-        selectionSort(q);
-        System.out.println(Arrays.toString(q));
-    }
-}
-`),
-    file("FindBugs.java", r`
-/* 每個方法只有 1 個錯。 */
-public class FindBugs {
-
-    // 1. warmest({-5, -2, -9}) 應該是 -2，卻得到 0
-    static int warmest(int[] a) {
-        int max = 0;
-        for (int x : a) {
-            if (x > max) { max = x; }
-        }
-        return max;
-    }
-
-    // 2. 交換後應該是 {1, 6}，卻變成 {1, 1}
-    static void swapFirstTwo(int[] a) {
-        a[0] = a[1];
-        a[1] = a[0];
-    }
-
-    // 3. binary search：在 {1, 3, 6, 8} 找 8 應該是 3，卻得到 -1
-    static int binarySearch(int[] a, int target) {
-        int lo = 0;
-        int hi = a.length - 1;
-        while (lo < hi) {
-            int mid = (lo + hi) / 2;
-            if (a[mid] == target) { return mid; }
-            if (a[mid] < target) { lo = mid + 1; }
-            else { hi = mid - 1; }
-        }
-        return -1;
-    }
-}
-`),
-    file("SearchTest.java", r`
-import tutor.Check;
-
-public class SearchTest {
-    static void testMax() {
-        Check.equal(8, Search.max(new int[]{6, 3, 8, 1}), "max({6, 3, 8, 1})");
-        Check.equal(-2, Search.max(new int[]{-5, -2, -9}), "max({-5, -2, -9})");
-    }
-    static void testFind() {
-        Check.equal(2, Search.find(new int[]{6, 3, 8, 1}, 8), "find 8");
-        Check.equal(-1, Search.find(new int[]{6, 3, 8, 1}, 5), "find 5");
-    }
-    static void testSort() {
-        int[] a = {6, 3, 8, 1};
-        Search.selectionSort(a);
-        Check.equal(new int[]{1, 3, 6, 8}, a, "after selectionSort");
-        int[] b = {5, 4, 3, 2, 1};
-        Search.selectionSort(b);
-        Check.equal(new int[]{1, 2, 3, 4, 5}, b, "after selectionSort");
-    }
-    static void testWarmest() { Check.equal(-2, FindBugs.warmest(new int[]{-5, -2, -9}), "warmest({-5, -2, -9})"); }
-    static void testSwap() {
-        int[] a = {6, 1};
-        FindBugs.swapFirstTwo(a);
-        Check.equal(new int[]{1, 6}, a, "after swapFirstTwo");
-    }
-    static void testBinary() {
-        int[] a = {1, 3, 6, 8};
-        for (int i = 0; i < a.length; i++) Check.equal(i, FindBugs.binarySearch(a, a[i]), "binarySearch for " + a[i]);
-        Check.equal(-1, FindBugs.binarySearch(a, 5), "binarySearch for 5");
-    }
-}
-`, true),
-  ],
-  labels: { testMax: "TODO 1–3：找最大", testFind: "TODO 4、5：找位置", testSort: "TODO 6、7：選擇排序", testWarmest: "找錯 1：warmest", testSwap: "找錯 2：swapFirstTwo", testBinary: "找錯 3：binarySearch" },
-  hints: ["`max` 先放第一個，不要放 0。", "`return -1` 要放在迴圈外面。", "交換要三行：`int temp = a[i]; a[i] = a[min]; a[min] = temp;`", "`lo` 等於 `hi` 時，還有一格沒看。"],
-  visualizations: [
-    { type: "array-algo", title: "找資料", algorithms: ["max", "find", "binary"] },
-    { type: "array-algo", title: "排序", algorithms: ["selection", "insertion"] },
-  ],
-  blocks: [
-    step("看怎麼找", "read"),
-    md("一直問同一個問題：**每一步後，剩下哪些要看？** 數字可以自己改。"),
-    viz(0),
-    {
-      type: "fill-table", id: "sh8-binary", title: "Binary search：在 1, 3, 6, 8 找 8，中間位置用 (lo + hi) / 2", head: ["第幾次看", "lo", "hi", "mid"],
-      rows: [["1", val("0"), val("3"), val("1")], ["2", val("2"), val("3"), val("2")], ["3", val("3"), val("3"), val("3")]],
-      explain: "第一次看到 3，太小，左半邊全部丟掉，所以 `lo` 變成 `mid + 1`。",
-    },
-    pick("sh8-sorted", "為什麼 binary search 一定要先排好？", ["不然會越界", "不然不知道要丟掉哪一半", "不然數字會重複"], 1, "中間太小，就丟掉左邊。這只有在左邊都更小的時候才對。"),
-    step("看怎麼排", "read"),
-    md("先自己猜下一步的陣列，再按下一步。"),
-    viz(1),
-    {
-      type: "fill-table", id: "sh8-selection", title: "選擇排序：6, 3, 8, 1，每一輪結束後", head: ["第幾輪", "陣列", "前面幾個確定了"],
-      rows: [["1", val("1, 3, 8, 6"), val("1")], ["2", val("1, 3, 8, 6"), val("2")], ["3", val("1, 3, 6, 8"), val("4", "3")]],
-      explain: "第 3 輪結束，前 3 個確定，剩下的那一個一定也對，所以 4 個都確定了。",
-    },
-    {
-      type: "fill-table", id: "sh8-insertion", title: "插入排序：6, 3, 8, 1，每一輪結束後", head: ["第幾輪", "拿起哪個", "陣列"],
-      rows: [["1", val("3"), val("3, 6, 8, 1")], ["2", val("8"), val("3, 6, 8, 1")], ["3", val("1"), val("1, 3, 6, 8")]],
-      explain: "左邊每一輪都是排好的，但位置還會變：1 一進來，大家都往右移。",
-    },
-    step("先寫", "code"),
-    md(`打開 \`Search.java\`，寫 **TODO 1 到 7**。選擇排序的骨架已經給你了，只要補兩個地方。${CHECK}`),
-    step("找錯", "code"),
-    md(`打開 \`FindBugs.java\`，每個方法只有 **1 個錯**。${CHECK}`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| linear search | 一個一個看，不用先排序 |
-| binary search | 每次少一半，要先排序 |
-| 選擇排序 | 前面每輪多一個「確定的」 |
-| 插入排序 | 左邊每輪都排好，但位置還可能再變 |`),
-  ],
-});
-
-// ---------- 9 ----------
-const l9 = lesson(9, {
-  title: "兩間店、三天的銷量",
-  need: "每列是一間店，每欄是一天。算全部、一間店、一天的總和。",
-  goal: "Read the type of g, g[i] and g[i][j], and loop over rows or columns.",
-  techniques: ["2D types", "row-major traversal", "row and column sums"],
-  main: "Sales", test: "SalesTest",
-  files: [
-    file("Sales.java", r`
-public class Sales {
-
-    // 全部加總
-    static int total(int[][] g) {
-        int sum = 0;
-        // TODO 1：外圈 i 走每一列：i < g.length
-        // TODO 2：內圈 j 走這一列的每一格：j < g[i].length，加上 g[i][j]
-
-        return sum;
-    }
-
-    // 第 row 列的總和（一間店）：只有 j 在動
-    static int rowSum(int[][] g, int row) {
-        int sum = 0;
-        // TODO 3
-
-        return sum;
-    }
-
-    // 第 col 欄的總和（一天）：只有 i 在動
-    static int colSum(int[][] g, int col) {
-        int sum = 0;
-        // TODO 4
-
-        return sum;
-    }
-
-    public static void main(String[] args) {
-        int[][] g = {
-            {5, 8, 3},
-            {4, 6, 7}
-        };
-        System.out.println(total(g));
-        System.out.println(rowSum(g, 1));
-        System.out.println(colSum(g, 0));
-    }
-}
-`),
-    file("FindBugs.java", r`
-public class FindBugs {
-
-    // 應該得到 "583467"，卻越界。列和欄反了。
-    static String flat(int[][] g) {
-        String r = "";
-        for (int i = 0; i < g[0].length; i++) {
-            for (int j = 0; j < g.length; j++) {
-                r = r + g[i][j];
-            }
-        }
-        return r;
-    }
-}
-`),
-    file("SalesTest.java", r`
-import tutor.Check;
-
-public class SalesTest {
-    static final int[][] G = {{5, 8, 3}, {4, 6, 7}};
-    static void testTotal() { Check.equal(33, Sales.total(G), "total"); }
-    static void testRow() {
-        Check.equal(16, Sales.rowSum(G, 0), "rowSum(g, 0)");
-        Check.equal(17, Sales.rowSum(G, 1), "rowSum(g, 1)");
-    }
-    static void testCol() {
-        Check.equal(9, Sales.colSum(G, 0), "colSum(g, 0)");
-        Check.equal(10, Sales.colSum(G, 2), "colSum(g, 2)");
-    }
-    static void testFlat() { Check.equal("583467", FindBugs.flat(G), "flat"); }
-}
-`, true),
-  ],
-  labels: { testTotal: "TODO 1、2：全部", testRow: "TODO 3：一列", testCol: "TODO 4：一欄", testFlat: "找錯：flat" },
-  hints: ["外圈 `i` 是列，內圈 `j` 是欄，寫法永遠是 `g[i][j]`。", "一列的總和：列固定，寫 `g[row][j]`。", "一欄的總和：欄固定，寫 `g[i][col]`。"],
-  visualizations: [
-    { type: "traversal", title: "先走列，還是先走欄？", modes: ["row-major", "column-major", "enhanced-for"], rows: 2, cols: 3 },
-    { type: "matrix-algo", title: "一列的總和、一欄的總和", algorithms: ["row-sum", "column-sum"] },
-  ],
-  blocks: [
-    step("看型別", "read"),
-    {
-      type: "fill-table", id: "sh9-types", title: "每次拿掉一組 []，型別就變一次", code: "int[][] g = {\n    {5, 8, 3},   // 第 0 間店\n    {4, 6, 7}    // 第 1 間店\n};",
-      head: ["code", "型別", "值"],
-      rows: [
-        ["`g`", args("int[][]", ["int", "int[]", "int[][]"]), "整張表"],
-        ["`g[1]`", args("int[]", ["int", "int[]", "int[][]"]), val("{4, 6, 7}", "4, 6, 7", "[4, 6, 7]")],
-        ["`g[1][2]`", args("int", ["int", "int[]", "int[][]"]), val("7")],
-        ["`g.length`", args("int", ["int", "int[]", "int[][]"]), val("2")],
-        ["`g[0].length`", args("int", ["int", "int[]", "int[][]"]), val("3")],
-      ],
-      explain: "`g` 是「裝列的陣列」，所以 `g.length` 是**幾列**。`g[0]` 是一列，所以 `g[0].length` 是**幾欄**。",
-    },
-    pick("sh9-each", "為什麼外圈的 `row` 是 `int[]`？", ["因為 `g` 裡面裝的就是一列一列的 `int[]`", "因為要加總"], 0, "for-each 每次拿出一個元素。`g` 的一個元素就是一整列。", "for (int[] row : g) {\n    for (int x : row) { ... }\n}", [1]),
-    step("看怎麼走", "read"),
-    md("看哪一個變數在動。"),
-    viz(0),
-    viz(1),
-    step("先寫", "code"),
-    md(`**需求**：每列是一間店，每欄是一天。\n\n打開 \`Sales.java\`，寫 **TODO 1 到 4**。${CHECK}`),
-    step("找錯", "code"),
-    md(`打開 \`FindBugs.java\`，修好迴圈的範圍。${CHECK}`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| ${"`g[列][欄]`"} | 先列再欄 |
-| ${"`new int[2][3]`"} | 2 列 3 欄，全是 0 |
-| 外圈列、內圈欄 | 一列一列走（row-major） |
-| 外圈欄、內圈列 | 一欄一欄走（column-major） |
-| 圖片 | 就是像素排成的 2D array |`),
-  ],
-});
-
-// ---------- 10 ----------
-const l10 = lesson(10, {
-  title: "熱飲多一個溫度",
-  need: "熱飲也是杯子，只多一個溫度。不要整個重寫，再放回訂單。",
-  goal: "Extend a class and predict which method runs.",
-  techniques: ["extends and super", "overriding", "polymorphism", "equals(Object)"],
-  main: "Main", test: "HotCupTest",
-  files: [
-    file("HotCup.java", r`
-public class HotCup extends Cup {
-    private int temp;
-
-    public HotCup(String flavor, int ml, int temp) {
-        // TODO 1：改成 super(flavor, ml);
-        super("", 0);
-        // TODO 2：把參數 temp 存進這個物件的 temp
-    }
-
-    // TODO 3：回傳 temp
-    public int getTemp() {
+    /** 每一個 oldName 都換成 newName，回傳換了幾個。 */
+    public int rename(String oldName, String newName) {
         return 0;
     }
 
-    // TODO 4：覆寫 label()，回傳 super.label() + " hot"
-
-}
-`),
-    file("Cup.java", CUP.replace(/\}\n$/, r`
-    // TODO 5：把下面這行換成三行：
-    //   if (!(o instanceof Cup)) { return false; }
-    //   Cup other = (Cup) o;
-    //   return flavor.equals(other.flavor) && ml == other.ml;
-    public boolean equals(Object o) {
-        return this == o;
-    }
-}
-`)),
-    file("Tag.java", r`
-/* 找錯：清單裡有一樣的 Tag，contains 卻說沒有。只有 1 個錯。 */
-public class Tag {
-    private String name;
-
-    public Tag(String name) { this.name = name; }
-
-    public boolean equals(Tag o) {
-        if (!(o instanceof Tag)) { return false; }
-        Tag other = (Tag) o;
-        return name.equals(other.name);
+    /** 對角線（左上往右下）上最長的名字。都是空位就回傳 ""。列和欄可能不一樣多。 */
+    public String longestOnDiagonal() {
+        return "";
     }
 }
 `),
-    file("Order.java", r`
-import java.util.ArrayList;
-
-/** 第 7 關的訂單，一個字都沒改。 */
-public class Order {
-    private ArrayList<Cup> cups = new ArrayList<Cup>();
-
-    public void addCup(Cup c) { cups.add(c); }
-
-    public String all() {
-        String r = "";
-        for (Cup c : cups) {
-            r += c.label() + "\n";
-        }
-        return r;
-    }
-}
-`, true),
     file("Main.java", r`
 public class Main {
     public static void main(String[] args) {
-        Order o = new Order();
-        o.addCup(new Cup("tea", 300));
-        o.addCup(new HotCup("cocoa", 250, 60));
-        System.out.print(o.all());
-        System.out.println(new Cup("tea", 300).equals(new Cup("tea", 300)));
+        Seats s = new Seats(2, 3);
+        s.sit("Amy");
+        s.sit("Bo");
+        s.sit("Cy");
+        s.sit("Di");
+        System.out.println(s.find("Di"));
+        System.out.println(s.inColumn(0) + " in column 0");
+        System.out.println("fullest row: " + s.fullestRow());
     }
 }
 `),
-    file("HotCupTest.java", r`
-import java.util.ArrayList;
+    file("SeatsTest.java", r`
 import tutor.Check;
 
-public class HotCupTest {
-    static void testSuper() {
-        HotCup h = new HotCup("cocoa", 250, 60);
-        Check.equal("cocoa", h.getFlavor(), "getFlavor()");
-        Check.equal(250, h.getMl(), "getMl()");
+public class SeatsTest {
+    static String[][] table() {
+        return new String[][]{{"Amy", null, "Bo"}, {"Cy", "Di", "Bo"}};
     }
-    static void testTemp() { Check.equal(60, new HotCup("cocoa", 250, 60).getTemp(), "getTemp()"); }
-    static void testLabel() {
-        Cup x = new HotCup("cocoa", 250, 60);
-        Check.equal("cocoa 250 hot", x.label(), "label()");
+    static void testNew() {
+        Seats s = new Seats(1, 2);
+        Check.isTrue(s.sit("Amy") && s.sit("Bo"), "two people fit in 1 x 2");
+        Check.isTrue(!s.sit("Cy"), "a third person does not fit");
     }
-    static void testOrder() {
-        Order o = new Order();
-        o.addCup(new Cup("tea", 300));
-        o.addCup(new HotCup("cocoa", 250, 60));
-        Check.equal("tea 300\ncocoa 250 hot\n", o.all(), "the whole order");
+    static void testSit() {
+        Seats s = new Seats(table());
+        s.sit("Eve");
+        Check.equal("0,1", s.find("Eve"), "Eve takes the first empty seat");
     }
-    static void testEquals() {
-        Cup a = new Cup("tea", 300);
-        Check.isTrue(a.equals(new Cup(new String("tea"), 300)), "two cups of tea 300 should be equal");
-        Check.isTrue(!a.equals(new Cup("tea", 200)), "tea 300 and tea 200 are not equal");
-        Check.isTrue(!a.equals("tea 300"), "a Cup never equals a String");
+    static void testFind() {
+        Seats s = new Seats(table());
+        Check.equal("1,1", s.find(new String("Di")), "find(\"Di\")");
+        Check.equal("none", s.find("Zoe"), "find(\"Zoe\")");
     }
-    static void testTag() {
-        ArrayList<Tag> tags = new ArrayList<Tag>();
-        tags.add(new Tag("new"));
-        Check.isTrue(tags.contains(new Tag("new")), "contains(new Tag(\"new\")) should be true");
+    static void testColumn() {
+        Seats s = new Seats(table());
+        Check.equal(1, s.inColumn(1), "inColumn(1)");
+        Check.equal(2, s.inColumn(2), "inColumn(2)");
+    }
+    static void testFullest() {
+        Check.equal(1, new Seats(table()).fullestRow(), "fullestRow()");
+        Check.equal(0, new Seats(new String[][]{{"A", "B"}, {"C", "D"}}).fullestRow(), "fullestRow() on a tie");
+    }
+    static void testRename() {
+        String[][] t = table();
+        Check.equal(2, new Seats(t).rename(new String("Bo"), "Bob"), "rename(\"Bo\", \"Bob\") returns");
+        Check.equal("Bob", t[1][2], "seat 1,2 after rename");
+    }
+    static void testDiagonal() {
+        Check.equal("Amy", new Seats(table()).longestOnDiagonal(), "longestOnDiagonal()");
+        Check.equal("", new Seats(3, 2).longestOnDiagonal(), "longestOnDiagonal() on 3 x 2 empty seats");
     }
 }
 `, true),
   ],
-  labels: { testSuper: "TODO 1：super", testTemp: "TODO 2、3：temp", testLabel: "TODO 4：覆寫 label", testOrder: "放回訂單，Order 不用改", testEquals: "TODO 5：equals", testTag: "找錯：Tag" },
-  hints: ["`super(flavor, ml);` 要在 constructor 的第一行。", "`public String label() { return super.label() + \" hot\"; }`", "`contains` 只會呼叫 `equals(Object)`。看看 `Tag` 的參數型別。"],
-  visualizations: [{ type: "trace", title: "label() 會跑哪一個？", traceId: "hotcup-calls" }],
+  labels: { testNew: "new Seats(列, 欄)", testSit: "sit：第一個空位", testFind: "find：遇到空位不能壞", testColumn: "inColumn：只有列在動", testFullest: "fullestRow：一樣多選前面", testRename: "rename", testDiagonal: "longestOnDiagonal" },
+  hints: ["`seats.length` 是幾列，`seats[0].length` 是幾欄。", "格子可能是 null。讓「一定不是 null」的那個去呼叫 `equals`。", "fullestRow：每一列都要重新從 0 開始數。", "對角線的列和欄是同一個數字，所以一層迴圈就夠。"],
+  visualizations: [
+    { type: "traversal", title: "一列一列，還是一欄一欄？", modes: ["row-major", "column-major", "enhanced-for"], rows: 2, cols: 3 },
+    { type: "matrix-algo", title: "列、欄、對角線", algorithms: ["row-sum", "column-sum", "main-diagonal"] },
+  ],
   blocks: [
-    step("接著 Cup 往下寫", "code"),
-    md("**需求**：熱飲也是杯子，只多一個溫度。不要整個重寫。\n\n打開 `HotCup.java`，寫 **TODO 1、2、3**。"),
-    pick("sh10-inherit", "`HotCup` 沒寫 `getMl()`，可以用 `h.getMl()` 嗎？", ["可以，從 Cup 繼承來的", "不行，要自己寫"], 0, "`extends Cup` 就得到 `Cup` 的方法。"),
-    step("同一個方法，不同結果", "code"),
-    md("熱飲的 `label()` 後面要多一個 `hot`。寫 **TODO 4**，加在 `HotCup` 裡面。"),
-    pick("sh10-over", "`HotCup` 重寫 `label()`，參數完全相同，這叫什麼？", ["overloading", "overriding"], 1, "overriding 是子類別換掉父類別的版本。overloading 是同名、**參數不同**，像第 5 關的三個 `price`。"),
-    step("用 Cup 變數指向 HotCup", "read"),
+    step("先寫：坐下、找人", "code"),
+    md("寫 constructor、`sit`、`find`。\n\n先回答：`new String[2][3]` 做好了，**裡面有幾個名字？**"),
+    step("圖解（卡住再看）", "read"),
+    md("只看一件事：**哪一個變數在動？**"),
     viz(0),
+    viz(1),
+    step("先寫：一欄、一列、對角線", "code"),
+    md("寫 `inColumn`、`fullestRow`、`rename`、`longestOnDiagonal`。"),
+    step("改一行", "code"),
+    md(TWIST_INTRO),
+    twist("sp4-null", "`find` 裡", ["Seats.java", "                if (name.equals(seats[r][c])) {", "                if (seats[r][c].equals(name)) {"], "Seats s = new Seats(1, 2); System.out.println(s.find(\"Amy\"));", "NullPointerException",
+      ["印出 none", "NullPointerException", "不能編譯"], 1, "空位是 `null`，不能叫 `null` 去做 `equals`。讓一定有值的 `name` 站在點的左邊。"),
+    twist("sp4-bounds", "`rename` 的兩個迴圈範圍對調，", ["Seats.java", "        int changed = 0;\n        for (int r = 0; r < seats.length; r++) {\n            for (int c = 0; c < seats[0].length; c++) {", "        int changed = 0;\n        for (int r = 0; r < seats[0].length; r++) {\n            for (int c = 0; c < seats.length; c++) {"], "new Seats(2, 3).rename(\"A\", \"B\");", "ArrayIndexOutOfBoundsException",
+      ["一樣", "越界", "一欄一欄走"], 1, "`r` 會跑到 2，但只有 2 列（位置 0、1）。要一欄一欄走，是把**迴圈**對調，不是把範圍對調。"),
+    twist("sp4-reset", "`fullestRow` 裡，把 `count` 搬到迴圈前面，", ["Seats.java", "        int most = -1;\n        for (int r = 0; r < seats.length; r++) {\n            int count = 0;", "        int most = -1;\n        int count = 0;\n        for (int r = 0; r < seats.length; r++) {"], "System.out.println(new Seats(new String[][]{{\"A\", \"B\"}, {\"C\", null}}).fullestRow());", "1",
+      ["0", "1", "不能編譯"], 1, "沒有歸零，第 1 列就從 2 繼續數到 3，看起來比較多。變數宣告在哪裡，決定它什麼時候重新開始。"),
+    twist("sp4-return", "`sit` 裡，", ["Seats.java", "                    return true;\n                }\n            }\n        }\n        return false;\n    }\n\n    public String find", "                    return true;\n                }\n                return false;\n            }\n        }\n        return false;\n    }\n\n    public String find"], "Seats s = new Seats(1, 2); System.out.println(s.sit(\"A\") + \" \" + s.sit(\"B\"));", "true false",
+      ["true true", "true false", "不能編譯"], 1, "看第一格就下結論了。要全部看完，才能說「沒有空位」。"),
+    twist("sp4-each", "`fullestRow` 的內圈，", ["Seats.java", "            for (String s : seats[r]) {", "            for (String s : seats) {"], "", "compile",
+      ["一樣", "不能編譯"], 1, "`seats` 裡面裝的是一列一列，也就是 `String[]`，不是 `String`。"),
+    step("看 code：型別", "read"),
     {
-      type: "fill-table", id: "sh10-poly", title: "可以編譯嗎？可以的話，跑誰的版本？", code: "Cup x = new HotCup(\"cocoa\", 250, 60);", marks: [1],
-      head: ["code", "結果"],
-      rows: [
-        ["`x.label()`", args("跑 HotCup 的", ["跑 Cup 的", "跑 HotCup 的", "不能編譯"])],
-        ["`x.getMl()`", args("跑 Cup 的", ["跑 Cup 的", "跑 HotCup 的", "不能編譯"])],
-        ["`x.getTemp()`", args("不能編譯", ["跑 Cup 的", "跑 HotCup 的", "不能編譯"])],
-        ["`HotCup h = new Cup(\"tea\", 300);`", args("不能編譯", ["可以", "不能編譯"])],
-      ],
-      explain: "**編譯**看宣告的型別：`x` 是 `Cup`，看不到 `getTemp()`。**執行**看真正的物件：物件是 `HotCup`，就用它覆寫的版本；它沒覆寫的，就用繼承來的。",
+      type: "fill-table", id: "sp4-types", title: "每拿掉一組 []，型別就變一次", code: "String[][] seats = new String[2][3];",
+      head: ["code", "型別", "現在是"],
+      rows: ([["seats", "String[][]", "2 列"], ["seats[1]", "String[]", "3 個格子"], ["seats[1][2]", "String", "null"], ["seats.length", "int", "2 列"], ["seats[0].length", "int", "3 個格子"]]).map(([c, t, v]) => ["`" + c + "`", choose(t, ["String[][]", "String[]", "String", "int"]), choose(v, ["2 列", "3 個格子", "null"])]),
+      explain: "`seats` 是「裝列的陣列」。做好的時候只有格子，沒有名字。",
     },
-    step("放回訂單", "code"),
-    md(`打開 \`Order.java\` 看一下：它只認得 \`Cup\`，一個字都沒改。按 **▶ Run main**，看熱飲放進去會印出什麼。`),
-    step("兩杯一樣嗎", "code"),
-    md("`Cup` 沒寫 `equals` 時，只會比「是不是同一個物件」。照著註解寫 **TODO 5**。\n\n`instanceof` 讀成「**是不是這一種？**」就好，答案是 `true` 或 `false`。整段先當固定寫法，不用自己想出來。"),
-    {
-      type: "fill-table", id: "sh10-inst", title: "是不是這一種？（最多 3 分鐘，卡住就跳過）", code: "Cup t = new Cup(\"tea\", 300);\nCup x = new HotCup(\"cocoa\", 250, 60);", head: ["code", "結果"],
-      rows: [
-        ["`x instanceof HotCup`", args("true", ["true", "false"])],
-        ["`t instanceof HotCup`", args("false", ["true", "false"])],
-        ["`x instanceof Cup`", args("true", ["true", "false"])],
-      ],
-      explain: "熱飲也是杯子，所以最後一個是 `true`。",
-    },
-    step("找錯", "code"),
-    md(`打開 \`Tag.java\`，只有 **1 個錯**，看 \`equals\` 的 signature。${CHECK}`),
-    step("小點", "read"),
-    md(r`| 看到 | 記住 |
-| --- | --- |
-| is-a、has-a | ${"`HotCup`"} 是一種 ${"`Cup`"}；${"`Order`"} 裡面有 ${"`Cup`"} |
-| ${"`extends`"} | 一個 class 只能有一個父類別 |
-| ${"`Object`"} | 所有 class 最上面的父類別 |
-| ${"`@Override`"} | 請 Java 檢查是否真的覆寫到 |
-| ${"`private`"} 欄位 | 子類別也不能直接用，要透過方法 |
-| abstract method | 只有名字沒有內容，子類別要寫完 |
-| interface | 一張「一定要會做什麼」的清單 |
-| ${"`Comparable`"} | 規定要有 ${"`compareTo`"}，用來比先後 |
-| ${"`toString()`"} | ${"`println(物件)`"} 時會自動呼叫 |
-
-全部完成後，去**考點拼圖**把每一片嵌進去。`),
   ],
 });
 
-/** The cheat sheet lives in a ticket so it saves per account and works in live sessions like any lesson. */
+// ---------- 5: inheritance ----------
+const SCOREBOARD_5 = r`
+public class ScoreBoard implements Comparable<ScoreBoard> {
+    private String name;
+    private int[] scores;
+    private int count;
+    private static int made = 0;
+
+    public ScoreBoard(String name, int size) {
+        this.name = name;
+        scores = new int[size];
+        count = 0;
+        made++;
+    }
+
+    public ScoreBoard(String name) {
+        this(name, 2);
+    }
+
+    public void add(int score) {
+        if (count == scores.length) {
+            int[] bigger = new int[scores.length * 2];
+            for (int i = 0; i < count; i++) {
+                bigger[i] = scores[i];
+            }
+            scores = bigger;
+        }
+        scores[count] = score;
+        count++;
+    }
+
+    public double average() {
+        if (count == 0) {
+            return 0;
+        }
+        int sum = 0;
+        for (int i = 0; i < count; i++) {
+            sum += scores[i];
+        }
+        return (double) sum / count;
+    }
+
+    public int rounded() {
+        return (int) (average() + 0.5);
+    }
+
+    public int lowestIndex(int from) {
+        int low = from;
+        for (int i = from + 1; i < count; i++) {
+            if (scores[i] < scores[low]) {
+                low = i;
+            }
+        }
+        return low;
+    }
+
+    public int lowest() { return scores[lowestIndex(0)]; }
+
+    public String getName() { return name; }
+    public int getCount() { return count; }
+    public static int getMade() { return made; }
+
+    public String toString() { return name + ": " + rounded(); }
+
+    /** 名字一樣，而且 rounded() 一樣，就算相等。 */
+    @Override
+    public boolean equals(Object o) {
+        if (!(o instanceof ScoreBoard)) {      // 不是計分板，就不用比了
+            return false;
+        }
+        // TODO：把 o 當成 ScoreBoard 來看，再比
+        return this == o;
+    }
+
+    /** 自己的 rounded() 比較低：負數。一樣：0。比較高：正數。 */
+    public int compareTo(ScoreBoard other) {
+        return 0;
+    }
+}
+`;
+const p5 = problem(5, {
+  title: "BestOf：去掉最低分",
+  briefing: "BestOf 是一種 ScoreBoard。只寫不一樣的地方，再讓兩種板子一起比賽。",
+  goal: "Extend your own class, and explain which version of a method runs and why.",
+  techniques: ["extends and super", "overriding vs overloading", "private in the parent", "polymorphism", "equals and compareTo"],
+  main: "Contest", test: "BestOfTest",
+  files: [
+    file("BestOf.java", r`
+/** 去掉一個最低分再平均，最後加上 bonus。 */
+public class BestOf extends ScoreBoard {
+    private int bonus;
+
+    public BestOf(String name, int size, int bonus) {
+        super("", 1);   // TODO：這行要改
+    }
+
+    /** 只給名字：2 個空位，bonus 是 0。 */
+    public BestOf(String name) {
+        this(name, 2, 0);
+    }
+
+    /** 同一個分數加 times 次。用原本的 add。 */
+    public void add(int score, int times) {
+    }
+
+    /** 覆寫 average()：不到 2 個分數時，不去掉最低分，但還是要加 bonus。 */
+
+    /** 覆寫 toString()：例如 "Bo: 90 (best)"。前半段用父類別的，不要重寫。 */
+
+}
+`),
+    file("ScoreBoard.java", SCOREBOARD_5),
+    file("Contest.java", r`
+import java.util.ArrayList;
+
+public class Contest {
+
+    /** rounded() 最高的板子。一樣高就選前面的。用 compareTo。 */
+    public static ScoreBoard winner(ArrayList<ScoreBoard> all) {
+        return null;
+    }
+
+    /** 裡面有幾個是 BestOf。 */
+    public static int countBestOf(ArrayList<ScoreBoard> all) {
+        return 0;
+    }
+
+    public static void main(String[] args) {
+        ArrayList<ScoreBoard> all = new ArrayList<ScoreBoard>();
+        ScoreBoard amy = new ScoreBoard("Amy", 2);
+        BestOf bo = new BestOf("Bo", 2, 0);
+        amy.add(90);
+        amy.add(60);
+        bo.add(90);
+        bo.add(60);
+        all.add(amy);
+        all.add(bo);
+        for (ScoreBoard b : all) {
+            System.out.println(b);
+        }
+    }
+}
+`),
+    file("BestOfTest.java", r`
+import java.util.ArrayList;
+import tutor.Check;
+
+public class BestOfTest {
+    static ScoreBoard fill(ScoreBoard b, int... s) {
+        for (int x : s) b.add(x);
+        return b;
+    }
+    static void testConstructor() {
+        Check.equal("Bo", new BestOf("Bo", 2, 5).getName(), "getName()");
+        Check.equal("Cy", new BestOf("Cy").getName(), "new BestOf(\"Cy\").getName()");
+    }
+    static void testAddTimes() {
+        BestOf b = new BestOf("Bo", 2, 0);
+        b.add(80, 3);
+        b.add(70);
+        Check.equal(4, b.getCount(), "getCount() after add(80, 3) and add(70)");
+    }
+    static void testAverage() {
+        Check.equal(87.5, fill(new BestOf("Bo", 2, 0), 90, 60, 85).average(), 0.001, "average of 90, 60, 85 without the lowest");
+        Check.equal(92.5, fill(new BestOf("Bo", 2, 5), 90, 60, 85).average(), 0.001, "the same with bonus 5");
+        Check.equal(75.0, fill(new BestOf("Bo", 2, 5), 70).average(), 0.001, "only one score, bonus 5");
+    }
+    static void testToString() { Check.equal("Bo: 88 (best)", fill(new BestOf("Bo", 2, 0), 90, 60, 85).toString(), "toString()"); }
+    static void testEquals() {
+        Object a = fill(new ScoreBoard("Amy", 2), 90);
+        Check.isTrue(a.equals(fill(new ScoreBoard(new String("Amy"), 5), 80, 100)), "same name, same rounded() should be equal");
+        Check.isTrue(!a.equals(fill(new ScoreBoard("Amy", 2), 50)), "different rounded() should not be equal");
+        Check.isTrue(!a.equals("Amy: 90"), "a ScoreBoard never equals a String");
+        ArrayList<ScoreBoard> list = new ArrayList<ScoreBoard>();
+        list.add(fill(new ScoreBoard("Amy", 2), 90));
+        Check.isTrue(list.contains(a), "ArrayList.contains uses your equals");
+    }
+    static void testCompareTo() {
+        ScoreBoard low = fill(new ScoreBoard("A", 2), 50);
+        ScoreBoard high = fill(new ScoreBoard("B", 2), 90);
+        Check.isTrue(low.compareTo(high) < 0, "50 compared to 90 should be negative");
+        Check.isTrue(high.compareTo(low) > 0, "90 compared to 50 should be positive");
+        Check.equal(0, low.compareTo(fill(new ScoreBoard("C", 2), 50)), "50 compared to 50");
+    }
+    static ArrayList<ScoreBoard> all() {
+        ArrayList<ScoreBoard> all = new ArrayList<ScoreBoard>();
+        all.add(fill(new ScoreBoard("Amy", 2), 90, 60));
+        all.add(fill(new BestOf("Bo", 2, 0), 90, 60));
+        all.add(fill(new ScoreBoard("Cy", 2), 90));
+        return all;
+    }
+    static void testWinner() { Check.equal("Bo", Contest.winner(all()).getName(), "winner of Amy 75, Bo 90 (best), Cy 90"); }
+    static void testCount() { Check.equal(1, Contest.countBestOf(all()), "countBestOf"); }
+}
+`, true),
+  ],
+  labels: { testConstructor: "BestOf 的 constructor", testAddTimes: "add(score, times)", testAverage: "average：去掉最低分、加 bonus", testToString: "toString：接在父類別後面", testEquals: "equals：清單的 contains 也會用到", testCompareTo: "compareTo", testWinner: "winner：兩種板子一起比", testCount: "countBestOf" },
+  hints: [
+    "`name` 在父類別是 private，子類別不能自己設定。誰可以幫你設定？",
+    "覆寫時 signature 要完全一樣：`public double average()`。上面加 `@Override`，寫錯 Java 會告訴你。",
+    "去掉最低分的總和 = 父類別的平均 × 個數 − 最低分。用 `super.average()`、`getCount()`、`lowest()`。",
+    "equals 的第二步是 `ScoreBoard other = (ScoreBoard) o;`",
+  ],
+  visualizations: [{ type: "trace", title: "rounded() 會用到誰的 average()？", traceId: "best-of" }],
+  blocks: [
+    step("先寫：BestOf", "code"),
+    md("寫 `BestOf` 的 constructor、`add(int, int)`、`average()`、`toString()`。\n\n先說說看：**哪些東西已經有了，不用寫？**"),
+    step("圖解：跑誰的版本", "read"),
+    md("`rounded()` 寫在父類別，裡面呼叫 `average()`。如果物件是 `BestOf`，會跑哪一個 `average()`？"),
+    viz(0),
+    step("先寫：一起比賽", "code"),
+    md("寫 `ScoreBoard` 的 `equals`、`compareTo`，再寫 `Contest` 的 `winner`、`countBestOf`。\n\n`instanceof` 讀成「**是不是這一種？**」就好，會用在 `countBestOf`。"),
+    step("改一行", "code"),
+    md(TWIST_INTRO),
+    twist("sp5-no-super", "constructor 裡，把這行刪掉，", ["BestOf.java", "        super(name, size);\n", ""], "", "compile",
+      ["名字變成 null", "不能編譯", "一樣"], 1, "沒寫時，Java 會自動加 `super();`。但父類別沒有空的 constructor，所以不能編譯。"),
+    twist("sp5-private", "`average` 裡", ["BestOf.java", "        if (getCount() < 2) {", "        if (count < 2) {"], "", "compile",
+      ["一樣", "不能編譯"], 1, "`count` 在父類別是 `private`。子類別的物件裡有它，但不能直接碰，要用 `getCount()`。"),
+    twist("sp5-overload", "`average` 的簽名", ["BestOf.java", "    @Override\n    public double average() {", "    public double average(int x) {"], "BestOf b = new BestOf(\"Bo\", 2, 0); b.add(90); b.add(60); System.out.println(b.rounded());", "75",
+      ["90", "75", "不能編譯"], 1, "參數不同，就只是 overloading，`rounded()` 還是用父類別的 `average()`。寫 `@Override` 的話，Java 會馬上告訴你沒有覆寫到。"),
+    twist("sp5-forever", "`toString` 裡", ["BestOf.java", "        return super.toString() + \" (best)\";", "        return toString() + \" (best)\";"], "System.out.println(new BestOf(\"Bo\"));", "StackOverflowError",
+      ["一樣", "一直呼叫自己，直到壞掉", "不能編譯"], 1, "沒有 `super.`，就是呼叫自己的版本，自己又呼叫自己，永遠不會結束。"),
+    twist("sp5-equals", "`equals` 的簽名", ["ScoreBoard.java", "    @Override\n    public boolean equals(Object o) {", "    public boolean equals(ScoreBoard o) {"], "ArrayList<ScoreBoard> l = new ArrayList<ScoreBoard>(); l.add(new ScoreBoard(\"A\")); System.out.println(l.contains(new ScoreBoard(\"A\")));", "false",
+      ["true", "false", "不能編譯"], 1, "`contains` 只認得 `equals(Object)`。參數寫成 `ScoreBoard` 是另一個方法，原本的還在，問的是同一個物件嗎。"),
+    twist("sp5-tie", "`winner` 裡", ["Contest.java", "b.compareTo(best) > 0", "b.compareTo(best) >= 0"], "ArrayList<ScoreBoard> l = new ArrayList<ScoreBoard>(); l.add(new ScoreBoard(\"A\")); l.add(new ScoreBoard(\"B\")); System.out.println(Contest.winner(l).getName());", "B",
+      ["A", "B", "不能編譯"], 1, "一樣高也會換人，所以變成選後面的。"),
+    step("看 code：編譯看誰，執行看誰", "read"),
+    {
+      type: "fill-table", id: "sp5-poly", title: "可以編譯嗎？可以的話，跑誰的版本？", code: "ScoreBoard x = new BestOf(\"Bo\", 2, 0);", marks: [1],
+      head: ["code", "結果"],
+      rows: ([["x.average()", "BestOf 的"], ["x.toString()", "BestOf 的"], ["x.getName()", "ScoreBoard 的"], ["x.add(80)", "ScoreBoard 的"], ["x.add(80, 3)", "不能編譯"], ["BestOf y = x;", "不能編譯"]]).map(([c, a]) => ["`" + c + "`", choose(a, ["ScoreBoard 的", "BestOf 的", "不能編譯"])]),
+      explain: "**編譯**看宣告的型別：`x` 是 `ScoreBoard`，它沒有 `add(int, int)`。**執行**看真正的物件：物件是 `BestOf`，就用它覆寫的版本。",
+    },
+    {
+      type: "fill-table", id: "sp5-words", title: "這是哪一種？", head: ["情況", "叫什麼"],
+      rows: ([["BestOf 重寫 `average()`，參數一樣", "overriding"], ["`add(int)` 和 `add(int, int)`", "overloading"], ["BestOf 是一種 ScoreBoard", "is-a，用 extends"], ["Contest 裡有很多 ScoreBoard", "has-a，用變數或欄位"], ["ScoreBoard 答應做到 `compareTo`", "implements interface"]]).map(([c, a]) => [c, choose(a, ["overriding", "overloading", "is-a，用 extends", "has-a，用變數或欄位", "implements interface"])]),
+    },
+  ],
+});
+
+/** The cheat sheet lives in a ticket so it saves per account and works in live sessions like any problem. */
 const cheat: Ticket = {
-  id: "SH-CS", slug: "cheatsheet", title: "考點拼圖", xp: 0, noCode: true,
-  briefing: "填對就嵌進去，點開看例子。填錯和忘記的，會自動整理成要複習的清單。",
+  id: "SH-CS", slug: "cheatsheet", title: "Unit 1–10 Cheatsheet", xp: 0, noCode: true,
+  briefing: "回答問題，把整張填滿。填錯和忘記的，會自動整理成要複習的清單。",
   objectives: [],
   learningGoal: { level: "medium", goal: "Recall every test point of Units 1–10 and collect the weak ones.", techniques: ["recall practice"] },
-  blocks: [step("考點拼圖", "read"), { type: "cheatsheet" }],
+  blocks: [step("Cheatsheet", "read"), { type: "cheatsheet" }],
   visualizations: [],
   task: { instructions: "", files: [file("Main.java", "public class Main {\n    public static void main(String[] args) { }\n}\n")], mainClass: "Main", testClass: "Main", testLabels: {}, hints: [] },
 };
 
-export const tickets: Ticket[] = [l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, cheat];
+export const tickets: Ticket[] = [p1, p2, p3, p4, p5, cheat];

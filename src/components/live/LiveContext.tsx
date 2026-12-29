@@ -88,6 +88,9 @@ const NONE = Symbol("none");
 export function useLiveSync<T>(key: string, value: T, apply: (v: T) => void) {
   const live = useLive();
   const lastRemote = useRef<unknown>(NONE);
+  // Every object that came from the other side. When several arrive before a render, an older one can still be
+  // rendered after `lastRemote` has moved on; sending it back would undo what the other person just typed.
+  const received = useRef(new WeakSet<object>());
   const applyRef = useRef(apply);
   applyRef.current = apply;
   const mounted = useRef(false);
@@ -97,6 +100,7 @@ export function useLiveSync<T>(key: string, value: T, apply: (v: T) => void) {
     return live.on<{ key: string; value: T }>("ui", (d) => {
       if (d.key !== key) return;
       lastRemote.current = d.value;
+      if (typeof d.value === "object" && d.value !== null) received.current.add(d.value);
       applyRef.current(d.value);
     });
   }, [live, key]);
@@ -108,6 +112,7 @@ export function useLiveSync<T>(key: string, value: T, apply: (v: T) => void) {
       if (live.role === "teacher" && live.remoteUi.has(key)) {
         const v = live.remoteUi.get(key) as T;
         lastRemote.current = v;
+        if (typeof v === "object" && v !== null) received.current.add(v);
         if (v !== value) {
           applyRef.current(v);
           return;
@@ -116,6 +121,7 @@ export function useLiveSync<T>(key: string, value: T, apply: (v: T) => void) {
     }
     live.ui.set(key, value);
     if (value === lastRemote.current) return;
+    if (typeof value === "object" && value !== null && received.current.has(value)) return;
     lastRemote.current = NONE;
     live.send("ui", { key, value });
   }, [live, key, value]);

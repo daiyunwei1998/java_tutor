@@ -1,7 +1,7 @@
 import type { Sprint } from "../../types";
 import { tickets } from "./tickets";
 
-/** Unit 1–10 review as one running program (a drink shop). Lean: lessons, visualizations and live teacher help only. */
+/** Unit 1–10 review in five problems that build on each other. Lean: lessons, visualizations and live teacher help only. */
 export const sprintShop: Sprint = {
   id: "shop",
   number: 5,
@@ -12,8 +12,8 @@ export const sprintShop: Sprint = {
   project: {
     name: "Java Unit 1–10 完整複習",
     company: "",
-    tagline: "從一杯飲料寫到一間店。",
-    description: "從算一杯飲料的錢開始，一路寫到一間店。每一關都用到前一關的東西，請照順序做。",
+    tagline: "從五個大題，做完 Coding Practice 難不倒你。",
+    description: "五個大題，一題比一題順。先自己寫，再改一行，說出會怎樣和為什麼。",
     techLead: { name: "Teacher", role: "", avatar: "🧋" },
   },
   tickets,
